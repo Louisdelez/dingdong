@@ -1,114 +1,51 @@
-/* DingDong — site vitrine (page d'accueil). S'appuie sur les variables de style.css. */
+/* DingDong — site vitrine : un écran, deux choix. S'appuie sur les variables de style.css. */
 
-.site { --wrap: 1080px; }
-.site main, .site-head, .site-foot { max-width: var(--wrap); margin: 0 auto; padding-left: 20px; padding-right: 20px; }
-
-/* ---------- En-tête ---------- */
-.site-head {
-  display: flex; align-items: center; justify-content: space-between;
-  padding-top: calc(16px + var(--safe-top)); padding-bottom: 16px;
-}
-.site-head .brand { text-decoration: none; font-size: 19px; }
-
-/* ---------- Accroche ---------- */
-.hero { display: grid; gap: 36px; align-items: center; padding: 28px 0 56px; }
-.hero h1 { font-size: clamp(34px, 7vw, 56px); line-height: 1.04; letter-spacing: -0.035em; }
-.hero-text p { margin-top: 16px; font-size: 18px; max-width: 30em; }
-.hero-cta { margin-top: 26px; min-width: 180px; }
-
-/* Maquette de téléphone : l'alerte « on sonne » telle que la voit le locataire. */
-.phone {
-  justify-self: center; width: 250px; padding: 10px; border-radius: 44px;
-  background: #141414; box-shadow: 0 30px 70px rgb(0 0 0 / 22%), inset 0 0 0 2px #2a2a2d;
-}
-.phone-screen {
-  position: relative; height: 470px; border-radius: 35px; overflow: hidden;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-  background: radial-gradient(120% 70% at 50% 25%, #ffd65c 0%, var(--accent) 45%, #f0a800 100%); color: #141414;
-}
-.phone-notch { position: absolute; top: 10px; width: 84px; height: 24px; border-radius: 14px; background: #141414; }
-.phone-bell {
-  width: 86px; height: 86px; border-radius: 50%; display: grid; place-items: center;
-  background: rgb(255 255 255 / 45%); animation: site-ring 2.4s ease-in-out infinite;
-}
-.phone-bell svg { width: 44px; height: 44px; }
-.phone-title { margin-top: 20px; font-size: 21px; letter-spacing: -0.02em; }
-.phone-sub { margin-top: 4px; font-size: 13px; opacity: .7; }
-.phone-msg { margin-top: 16px; padding: 8px 14px; border-radius: 14px; background: rgb(255 255 255 / 55%); font-size: 14px; font-weight: 600; }
-.phone-actions { display: flex; gap: 18px; margin-top: 40px; }
-.phone-act { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 96px; }
-.phone-act small { font-size: 11px; font-weight: 600; opacity: .75; white-space: nowrap; }
-.phone-btn { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
-.phone-btn svg { width: 24px; height: 24px; }
-.phone-btn.decline { background: #e5484d; }
-.phone-btn.accept { background: #1f9d55; }
-
-@keyframes site-ring {
-  0%, 60%, 100% { transform: rotate(0); }
-  8% { transform: rotate(-14deg); } 16% { transform: rotate(12deg); }
-  24% { transform: rotate(-8deg); } 32% { transform: rotate(5deg); } 40% { transform: rotate(0); }
-}
-@media (prefers-reduced-motion: reduce) { .phone-bell { animation: none; } }
-
-/* ---------- Choix du profil ---------- */
-.profiles { padding: 8px 0 56px; scroll-margin-top: 16px; }
-.profiles h2, .how h2 { font-size: clamp(24px, 4vw, 32px); letter-spacing: -0.03em; margin-bottom: 20px; }
-.profile-grid { display: grid; gap: 14px; }
-.profile {
-  display: flex; flex-direction: column; gap: 10px; padding: 22px;
-  border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow);
-  border: 2px solid transparent; transition: border-color .15s, transform .15s;
-}
-.profile:hover { border-color: var(--accent); }
-.profile-ico {
-  width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
-  background: var(--accent); color: var(--accent-ink); margin-bottom: 4px;
-}
-.profile-ico svg { width: 26px; height: 26px; }
-.profile h3 { font-size: 20px; }
-.profile p { font-size: 15px; }
-.profile-note { font-size: 13.5px !important; color: var(--muted); padding: 8px 12px; border-radius: 12px; background: var(--surface-2); }
-.profile .btn { margin-top: auto; }
-.profile .btn.block { margin-top: 8px; }
-.profile-login { align-self: center; padding: 6px; font-size: 14.5px; font-weight: 600; color: var(--muted); text-decoration: none; }
-.profile-login:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-.visitor-note { margin-top: 18px; text-align: center; font-size: 14.5px; }
-
-/* ---------- Comment ça marche ---------- */
-.how { padding: 8px 0 64px; }
-.how-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.how-steps li { display: flex; gap: 14px; align-items: flex-start; }
-.how-steps b {
-  flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--accent); color: var(--accent-ink); font-size: 15px;
-}
-.how-steps h3 { font-size: 16.5px; margin-top: 6px; }
-.how-steps p { margin-top: 4px; font-size: 15px; }
-
-/* ---------- Pied de page ---------- */
-.site-foot {
-  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
-  padding-top: 22px; padding-bottom: calc(28px + var(--safe-bottom));
-  border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px;
-}
-.site-foot a { color: inherit; font-weight: 600; }
-
-/* ---------- Grands écrans ---------- */
-@media (min-width: 820px) {
-  .site-head { padding-top: 24px; }
-  .hero { grid-template-columns: 1.2fr 1fr; gap: 48px; padding: 56px 0 88px; }
-  .phone { width: 270px; }
-  .phone-screen { height: 520px; }
-  .profile-grid { grid-template-columns: repeat(2, 1fr); }
-  .profile { padding: 26px; }
-  .profile .btn.block { margin-top: auto; }
-  .how-steps { grid-template-columns: repeat(3, 1fr); gap: 24px; }
-  .how-steps li { flex-direction: column; }
-  .how-steps h3 { margin-top: 2px; }
+.home {
+  min-height: 100dvh;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: calc(32px + var(--safe-top)) 20px calc(32px + var(--safe-bottom));
+  display: flex; flex-direction: column; justify-content: center; gap: 36px;
 }
 
-@media (max-width: 819px) {
-  .phone { width: 220px; border-radius: 40px; }
-  .phone-screen { height: 410px; border-radius: 31px; }
-  .phone-actions { margin-top: 30px; }
+.home-hero { text-align: center; }
+.home-logo {
+  width: 76px; height: 76px; margin: 0 auto 18px; border-radius: 24px;
+  display: grid; place-items: center;
+  background: var(--accent); color: var(--accent-ink);
+  box-shadow: 0 14px 34px rgb(245 180 0 / 30%);
+}
+.home-logo svg { width: 40px; height: 40px; }
+.home-hero h1 { font-size: 40px; letter-spacing: -0.035em; }
+.home-hero p { margin-top: 8px; font-size: 17px; }
+
+.choices { display: grid; gap: 14px; }
+.choice-card {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+  padding: 26px 22px 22px; border-radius: var(--radius);
+  background: var(--surface); box-shadow: var(--shadow);
+}
+.choice-ico {
+  width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center;
+  background: var(--surface-2); color: var(--ink);
+}
+.choice-ico svg { width: 26px; height: 26px; }
+.choice-card h2 { font-size: 21px; margin-top: 2px; }
+.choice-card p { font-size: 15px; margin-bottom: 8px; }
+
+@media (min-width: 640px) {
+  .choices { grid-template-columns: 1fr 1fr; gap: 18px; }
+  .home-hero h1 { font-size: 46px; }
+}
+
+@media (max-width: 639px) {
+  .home { gap: 22px; padding-top: calc(20px + var(--safe-top)); padding-bottom: calc(20px + var(--safe-bottom)); }
+  .home-logo { width: 60px; height: 60px; border-radius: 19px; margin-bottom: 12px; }
+  .home-logo svg { width: 32px; height: 32px; }
+  .home-hero h1 { font-size: 32px; }
+  .home-hero p { font-size: 15.5px; margin-top: 4px; }
+  .choices { gap: 12px; }
+  .choice-card { padding: 18px 18px 16px; gap: 8px; }
+  .choice-ico { display: none; }
+  .choice-card p { margin-bottom: 4px; }
 }

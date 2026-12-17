@@ -2,20 +2,35 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f5f3ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e0e0f" media="(prefers-color-scheme: dark)">
   <title>Affiche · DingDong</title>
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/print.css">
 </head>
-<body>
-  <div class="poster-tools">
-    <a class="btn ghost" id="back" href="/admin/">Retour</a>
-    <button class="btn accent" id="print">Imprimer</button>
-  </div>
-  <article class="poster" id="poster">
-    <p class="muted">Chargement…</p>
-  </article>
+<body class="print-page">
+  <header class="pp-head">
+    <a class="pp-back" id="back" href="/admin/" aria-label="Retour"></a>
+    <div class="pp-title">
+      <strong>Affiche A4</strong>
+      <span class="muted" id="building-name"></span>
+    </div>
+  </header>
+
+  <main class="pp-main">
+    <div class="pp-paper" id="paper">
+      <p class="muted pp-status" id="status">Préparation de l'affiche…</p>
+    </div>
+  </main>
+
+  <footer class="pp-actions">
+    <button class="btn ghost" id="share" disabled></button>
+    <button class="btn accent" id="print" disabled></button>
+  </footer>
+
   <script src="/js/common.js"></script>
   <script src="/js/print.js"></script>
 </body>

@@ -430,36 +430,7 @@ button.item:active { background: var(--surface-2); }
 .composer .count { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .composer .hint { margin: 0 0 8px 4px; font-size: 13.5px; color: var(--muted); }
 
-/* ---------- Affiche A4 ---------- */
-
-.poster-tools { display: flex; gap: 10px; justify-content: center; padding: 18px; }
-
-.poster {
-  width: 210mm; min-height: 297mm; margin: 0 auto 40px;
-  background: #fff; color: #111;
-  padding: 22mm 20mm 16mm;
-  display: flex; flex-direction: column; align-items: center; text-align: center;
-  box-shadow: var(--shadow);
-}
-.poster .p-brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
-.poster .p-brand .brand-mark { width: 40px; height: 40px; border-radius: 12px; background: #ffc21a; color: #111; }
-.poster .p-brand .brand-mark svg { width: 24px; height: 24px; }
-.poster .p-title { margin-top: 14mm; font-size: 64px; font-weight: 850; letter-spacing: -0.035em; line-height: 1; }
-.poster .p-building { margin-top: 5mm; font-size: 26px; font-weight: 650; color: #444; }
-.poster .p-address { margin-top: 2mm; font-size: 19px; font-weight: 500; color: #666; }
-.poster .p-qr { margin-top: 12mm; padding: 9mm; border: 3px solid #111; border-radius: 10mm; }
-.poster .p-qr svg { width: 105mm; height: 105mm; }
-.poster .p-steps { margin-top: 12mm; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8mm; width: 100%; }
-.poster .p-step b { display: grid; place-items: center; width: 12mm; height: 12mm; margin: 0 auto 3mm; border-radius: 50%; background: #ffc21a; font-size: 20px; }
-.poster .p-step span { font-size: 17px; font-weight: 600; line-height: 1.3; }
-.poster .p-foot { margin-top: auto; padding-top: 8mm; font-size: 14px; color: #777; }
-
-@media print {
-  @page { size: A4; margin: 0; }
-  html, body { background: #fff !important; }
-  .poster-tools { display: none; }
-  .poster { margin: 0; box-shadow: none; page-break-after: avoid; }
-}
+/* Affiche A4 : voir print.css */
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

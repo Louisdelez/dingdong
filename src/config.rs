@@ -22,7 +22,14 @@ pub struct Config {
 
 impl Config {
     pub fn from_env() -> Result<Self> {
-        let database_url = env::var("DATABASE_URL").context("DATABASE_URL manquant")?;
+        // DATABASE_URL, ou DATABASE_URL_FILE : chemin d'un fichier secret qui contient l'URL.
+        let database_url = match env::var("DATABASE_URL_FILE") {
+            Ok(path) => std::fs::read_to_string(&path)
+                .with_context(|| format!("lecture de DATABASE_URL_FILE ({path})"))?
+                .trim()
+                .to_string(),
+            Err(_) => env::var("DATABASE_URL").context("DATABASE_URL (ou DATABASE_URL_FILE) manquant")?,
+        };
         let bind = env::var("BIND")
             .unwrap_or_else(|_| "0.0.0.0:8080".into())
             .parse()

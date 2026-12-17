@@ -82,6 +82,7 @@ La clé VAPID est générée au premier démarrage et conservée en base (table 
 | Variable | Rôle | Défaut |
 | --- | --- | --- |
 | `DATABASE_URL` | Connexion PostgreSQL | requis |
+| `DATABASE_URL_FILE` | Fichier qui contient l'URL de connexion (secret Docker), à la place de `DATABASE_URL` | — |
 | `BIND` | Adresse d'écoute | `0.0.0.0:8080` |
 | `PUBLIC_URL` | Adresse publique (QR code, liens d'invitation) | `http://localhost:8080` |
 | `VAPID_SUBJECT` | Contact transmis aux services push | `mailto:admin@example.com` |

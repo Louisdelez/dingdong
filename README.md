@@ -10,11 +10,10 @@ DingDong remplace la sonnette d'une maison ou d'un immeuble par un simple QR cod
 
 ### Site vitrine
 
-La page d'accueil (`/`) présente DingDong en quelques lignes et demande d'abord qui vous êtes, comme sur Pronote :
+La page d'accueil (`/`) présente DingDong en quelques lignes et demande d'abord qui vous êtes :
 
 - **Locataire** → inscription dans l'app DingDong (`/app/`), avec le code envoyé par le propriétaire ;
-- **Propriétaire** (maison ou immeuble) → inscription dans DingDong Admin (`/admin/`) ;
-- **Gérant ou régie** → inscription dans DingDong Admin.
+- **Propriétaire ou gérant** (maison, immeuble, régie) → inscription dans DingDong Admin (`/admin/`).
 
 Chaque profil propose **Créer mon compte** ou **J'ai déjà un compte**. N'importe qui peut donc utiliser DingDong : le propriétaire crée son compte et sa résidence, puis ses locataires créent le leur dans l'app DingDong.
 

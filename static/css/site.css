@@ -99,7 +99,7 @@
   .hero { grid-template-columns: 1.2fr 1fr; gap: 48px; padding: 56px 0 88px; }
   .phone { width: 270px; }
   .phone-screen { height: 520px; }
-  .profile-grid { grid-template-columns: repeat(3, 1fr); }
+  .profile-grid { grid-template-columns: repeat(2, 1fr); }
   .profile { padding: 26px; }
   .profile .btn.block { margin-top: auto; }
   .how-steps { grid-template-columns: repeat(3, 1fr); gap: 24px; }

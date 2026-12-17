@@ -12,7 +12,6 @@
     buildings: null,
     detail: null,
     authMode: "login",
-    profil: sessionStorage.getItem("dd_profil") || "", // « proprietaire » ou « gerant », choisi sur le site vitrine
   };
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" }).catch(() => {});
@@ -107,7 +106,7 @@
           <label class="field"><span>E-mail</span><input class="input" name="email" type="email" autocomplete="email" inputmode="email" required></label>
           <label class="field"><span>Mot de passe</span><input class="input" name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" minlength="8" required></label>
           <p class="error" id="auth-error" role="alert"></p>
-          <button class="btn block accent" type="submit">${signup ? { proprietaire: "Créer mon compte propriétaire", gerant: "Créer mon compte gérant" }[S.profil] || "Créer mon compte" : "Se connecter"}</button>
+          <button class="btn block accent" type="submit">${signup ? "Créer mon compte" : "Se connecter"}</button>
         </form>
         <p class="small muted center section">Vous êtes locataire ? <a href="/app/">Ouvrir l'app DingDong</a></p>
         <div class="section">${banner(false)}</div>
@@ -526,15 +525,10 @@
   // ---------- Démarrage ----------
 
   async function boot() {
-    // Arrivée depuis le site vitrine : ?compte=nouveau|connexion et ?profil=proprietaire|gerant.
+    // Arrivée depuis le site vitrine : ?compte=nouveau (inscription) ou ?compte=connexion.
     const params = new URLSearchParams(location.search);
     if (params.get("compte") === "nouveau") S.authMode = "signup";
-    const profil = params.get("profil");
-    if (profil === "proprietaire" || profil === "gerant") {
-      S.profil = profil;
-      sessionStorage.setItem("dd_profil", profil);
-    }
-    if (params.has("compte") || params.has("profil")) history.replaceState(null, "", "/admin/" + location.hash);
+    if (params.has("compte")) history.replaceState(null, "", "/admin/" + location.hash);
 
     try {
       await loadMe();

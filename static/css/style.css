@@ -464,3 +464,30 @@ button.item:active { background: var(--surface-2); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- App admin ---------- */
+.auth-hero .admin-hero { background: #1a1a1c; color: var(--accent); box-shadow: 0 14px 34px rgb(0 0 0 / 25%); }
+.admin-tag { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 3px 9px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 700; letter-spacing: .02em; }
+@media (prefers-color-scheme: dark) { .auth-hero .admin-hero { background: #2a2a2d; } }
+
+/* ---------- Page « Installer l'app » ---------- */
+.install-hero { display: grid; gap: 10px; justify-items: start; }
+.install-hero img { width: 64px; height: 64px; border-radius: 16px; box-shadow: 0 6px 18px rgb(0 0 0 / 14%); }
+.install-hero h1 { font-size: 24px; line-height: 1.2; }
+.install-hero .btn { margin-top: 6px; }
+.install-steps { font-size: 15px; line-height: 1.5; }
+.install-steps li + li { margin-top: 8px; }
+.inline-ico { display: inline; }
+.inline-ico svg { display: inline-block; width: 17px; height: 17px; vertical-align: -3px; }
+.install-after { margin: 10px 6px 0; }
+.install-other + .install-other { margin-top: 10px; }
+.install-other summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-weight: 600; list-style: none; }
+.install-other summary::-webkit-details-marker { display: none; }
+.install-other summary .chev { display: grid; place-items: center; width: 20px; height: 20px; }
+.install-other summary .chev svg { display: block; width: 18px; height: 18px; transition: transform .2s; }
+.install-other[open] summary .chev svg { transform: rotate(90deg); }
+.install-other[open] summary { margin-bottom: 12px; }
+.link-install { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; text-decoration: none; }
+.link-install svg { width: 15px; height: 15px; }
+.install-steps + p { margin-top: 10px; }
+a.item { text-decoration: none; color: inherit; }

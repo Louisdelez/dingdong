@@ -1,6 +1,6 @@
 use axum::{
     Router,
-    routing::{get, post},
+    routing::{get, patch, post},
 };
 
 use crate::AppState;
@@ -11,7 +11,7 @@ pub mod public;
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        // Compte
+        // ----- App locataire -----
         .route("/auth/signup", post(account::signup))
         .route("/auth/login", post(account::login))
         .route("/auth/logout", post(account::logout))
@@ -24,14 +24,30 @@ pub fn router() -> Router<AppState> {
         .route("/me/rings", get(account::rings))
         .route("/me/rings/{id}/reply", post(account::reply_ring))
         .route("/me/doorbells/{id}/leave", post(account::leave_doorbell))
-        // Notifications
         .route("/push/subscribe", post(account::subscribe))
         .route("/push/unsubscribe", post(account::unsubscribe))
         .route("/push/test", post(account::test_push))
-        // Invitations
         .route("/invites/{code}", get(account::invite_info))
         .route("/invites/{code}/accept", post(account::accept_invite))
-        // Gestionnaire
+        // ----- App admin (session distincte) -----
+        .nest("/admin", admin_router())
+        // ----- Visiteurs -----
+        .route("/public/b/{slug}", get(public::building))
+        .route("/public/b/{slug}/ring", post(public::ring))
+        .route("/public/rings/{token}", get(public::ring_status))
+}
+
+fn admin_router() -> Router<AppState> {
+    Router::new()
+        .route("/auth/signup", post(account::admin_signup))
+        .route("/auth/login", post(account::admin_login))
+        .route("/auth/logout", post(account::admin_logout))
+        .route(
+            "/me",
+            get(account::admin_me)
+                .patch(account::admin_update_me)
+                .delete(account::admin_delete_me),
+        )
         .route("/buildings", get(manager::list).post(manager::create))
         .route(
             "/buildings/{id}",
@@ -41,13 +57,9 @@ pub fn router() -> Router<AppState> {
         .route("/buildings/{id}/doorbells", post(manager::add_doorbell))
         .route(
             "/doorbells/{id}",
-            axum::routing::patch(manager::update_doorbell).delete(manager::delete_doorbell),
+            patch(manager::update_doorbell).delete(manager::delete_doorbell),
         )
         .route("/doorbells/{id}/invite", post(manager::renew_invite))
         .route("/doorbells/{id}/unlink", post(manager::unlink))
         .route("/doorbells/{id}/claim", post(manager::claim))
-        // Visiteurs
-        .route("/public/b/{slug}", get(public::building))
-        .route("/public/b/{slug}/ring", post(public::ring))
-        .route("/public/rings/{token}", get(public::ring_status))
 }

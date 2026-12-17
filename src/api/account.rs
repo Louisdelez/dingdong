@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use crate::{
     AppState,
-    auth::{self, Auth},
+    auth::{self, Admin, AppKind, Auth, User},
     error::{AppError, AppResult},
     push,
     util::{ClientIp, clean_text, normalize_invite_code},
@@ -44,15 +44,10 @@ pub struct SignupBody {
     password: String,
     first_name: String,
     last_name: String,
-    #[serde(default)]
-    is_manager: bool,
 }
 
-pub async fn signup(
-    State(st): State<AppState>,
-    ClientIp(ip): ClientIp,
-    Json(b): Json<SignupBody>,
-) -> AppResult<Response> {
+/// Inscription depuis l'app locataire ou l'app admin (un compte admin est gestionnaire).
+async fn do_signup(st: &AppState, ip: &str, b: SignupBody, kind: AppKind) -> AppResult<Response> {
     st.limiter
         .check(format!("signup:{ip}"), 10, Duration::from_secs(3600))?;
     let email = b.email.trim().to_lowercase();
@@ -81,11 +76,11 @@ pub async fn signup(
     .bind(&hash)
     .bind(&first_name)
     .bind(&last_name)
-    .bind(b.is_manager)
+    .bind(kind == AppKind::Admin)
     .fetch_optional(&st.db)
     .await?;
     let id = id.ok_or_else(|| AppError::Conflict("Un compte existe déjà avec cette adresse.".into()))?;
-    let cookie = auth::create_session(&st.db, id, st.cfg.secure_cookies).await?;
+    let cookie = auth::create_session(&st.db, id, kind, st.cfg.secure_cookies).await?;
     Ok(with_cookie(cookie, json!({ "ok": true })))
 }
 
@@ -95,11 +90,7 @@ pub struct LoginBody {
     password: String,
 }
 
-pub async fn login(
-    State(st): State<AppState>,
-    ClientIp(ip): ClientIp,
-    Json(b): Json<LoginBody>,
-) -> AppResult<Response> {
+async fn do_login(st: &AppState, ip: &str, b: LoginBody, kind: AppKind) -> AppResult<Response> {
     let email = b.email.trim().to_lowercase();
     st.limiter
         .check(format!("login-ip:{ip}"), 30, Duration::from_secs(600))?;
@@ -114,18 +105,65 @@ pub async fn login(
     if !auth::verify_password(b.password, hash).await {
         return Err(wrong());
     }
-    let cookie = auth::create_session(&st.db, id, st.cfg.secure_cookies).await?;
+    if kind == AppKind::Admin {
+        // Se connecter à l'app admin ouvre l'espace gestionnaire de ce compte.
+        sqlx::query("UPDATE users SET is_manager = TRUE WHERE id = $1 AND NOT is_manager")
+            .bind(id)
+            .execute(&st.db)
+            .await?;
+    }
+    let cookie = auth::create_session(&st.db, id, kind, st.cfg.secure_cookies).await?;
     Ok(with_cookie(cookie, json!({ "ok": true })))
 }
 
-pub async fn logout(State(st): State<AppState>, headers: HeaderMap) -> AppResult<Response> {
-    if let Some(token) = auth::session_token(&headers) {
+async fn do_logout(st: &AppState, headers: &HeaderMap, kind: AppKind) -> AppResult<Response> {
+    if let Some(token) = auth::session_token(headers, kind) {
         auth::delete_session(&st.db, &token).await?;
     }
     Ok(with_cookie(
-        auth::session_cookie("", 0, st.cfg.secure_cookies),
+        auth::session_cookie(kind, "", 0, st.cfg.secure_cookies),
         json!({ "ok": true }),
     ))
+}
+
+pub async fn signup(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    Json(b): Json<SignupBody>,
+) -> AppResult<Response> {
+    do_signup(&st, &ip, b, AppKind::Resident).await
+}
+
+pub async fn login(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    Json(b): Json<LoginBody>,
+) -> AppResult<Response> {
+    do_login(&st, &ip, b, AppKind::Resident).await
+}
+
+pub async fn logout(State(st): State<AppState>, headers: HeaderMap) -> AppResult<Response> {
+    do_logout(&st, &headers, AppKind::Resident).await
+}
+
+pub async fn admin_signup(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    Json(b): Json<SignupBody>,
+) -> AppResult<Response> {
+    do_signup(&st, &ip, b, AppKind::Admin).await
+}
+
+pub async fn admin_login(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    Json(b): Json<LoginBody>,
+) -> AppResult<Response> {
+    do_login(&st, &ip, b, AppKind::Admin).await
+}
+
+pub async fn admin_logout(State(st): State<AppState>, headers: HeaderMap) -> AppResult<Response> {
+    do_logout(&st, &headers, AppKind::Admin).await
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -165,14 +203,9 @@ pub struct UpdateMeBody {
     first_name: Option<String>,
     last_name: Option<String>,
     sound: Option<String>,
-    is_manager: Option<bool>,
 }
 
-pub async fn update_me(
-    State(st): State<AppState>,
-    Auth(mut user): Auth,
-    Json(b): Json<UpdateMeBody>,
-) -> AppResult<Json<Value>> {
+async fn update_profile(st: &AppState, mut user: User, b: UpdateMeBody) -> AppResult<User> {
     let mut renamed = false;
     if let Some(v) = b.first_name {
         let v = clean_text(&v, 40);
@@ -196,20 +229,14 @@ pub async fn update_me(
         }
         user.sound = v;
     }
-    if let Some(v) = b.is_manager {
-        user.is_manager = v;
-    }
     let mut tx = st.db.begin().await?;
-    sqlx::query(
-        "UPDATE users SET first_name = $2, last_name = $3, sound = $4, is_manager = $5 WHERE id = $1",
-    )
-    .bind(user.id)
-    .bind(&user.first_name)
-    .bind(&user.last_name)
-    .bind(&user.sound)
-    .bind(user.is_manager)
-    .execute(&mut *tx)
-    .await?;
+    sqlx::query("UPDATE users SET first_name = $2, last_name = $3, sound = $4 WHERE id = $1")
+        .bind(user.id)
+        .bind(&user.first_name)
+        .bind(&user.last_name)
+        .bind(&user.sound)
+        .execute(&mut *tx)
+        .await?;
     if renamed {
         // Le nom affiché aux visiteurs suit le nom du résident.
         sqlx::query("UPDATE doorbells SET label = $2 WHERE user_id = $1")
@@ -219,6 +246,15 @@ pub async fn update_me(
             .await?;
     }
     tx.commit().await?;
+    Ok(user)
+}
+
+pub async fn update_me(
+    State(st): State<AppState>,
+    Auth(user): Auth,
+    Json(b): Json<UpdateMeBody>,
+) -> AppResult<Json<Value>> {
+    let user = update_profile(&st, user, b).await?;
     Ok(Json(json!({ "user": user })))
 }
 
@@ -227,11 +263,8 @@ pub struct DeleteMeBody {
     password: String,
 }
 
-pub async fn delete_me(
-    State(st): State<AppState>,
-    Auth(user): Auth,
-    Json(b): Json<DeleteMeBody>,
-) -> AppResult<Response> {
+/// Supprime le compte (commun aux deux apps) et tout ce qui en dépend.
+async fn delete_account(st: &AppState, user: &User, b: DeleteMeBody, kind: AppKind) -> AppResult<Response> {
     let hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE id = $1")
         .bind(user.id)
         .fetch_one(&st.db)
@@ -244,9 +277,48 @@ pub async fn delete_me(
         .execute(&st.db)
         .await?;
     Ok(with_cookie(
-        auth::session_cookie("", 0, st.cfg.secure_cookies),
+        auth::session_cookie(kind, "", 0, st.cfg.secure_cookies),
         json!({ "ok": true }),
     ))
+}
+
+pub async fn delete_me(
+    State(st): State<AppState>,
+    Auth(user): Auth,
+    Json(b): Json<DeleteMeBody>,
+) -> AppResult<Response> {
+    delete_account(&st, &user, b, AppKind::Resident).await
+}
+
+// ---------- Profil dans l'app admin ----------
+
+pub async fn admin_me(State(st): State<AppState>, Admin(user): Admin) -> AppResult<Json<Value>> {
+    let resident_doorbells: i64 = sqlx::query_scalar("SELECT count(*) FROM doorbells WHERE user_id = $1")
+        .bind(user.id)
+        .fetch_one(&st.db)
+        .await?;
+    Ok(Json(json!({
+        "user": user,
+        "resident_doorbells": resident_doorbells,
+        "public_url": st.cfg.public_url,
+    })))
+}
+
+pub async fn admin_update_me(
+    State(st): State<AppState>,
+    Admin(user): Admin,
+    Json(b): Json<UpdateMeBody>,
+) -> AppResult<Json<Value>> {
+    let user = update_profile(&st, user, b).await?;
+    Ok(Json(json!({ "user": user })))
+}
+
+pub async fn admin_delete_me(
+    State(st): State<AppState>,
+    Admin(user): Admin,
+    Json(b): Json<DeleteMeBody>,
+) -> AppResult<Response> {
+    delete_account(&st, &user, b, AppKind::Admin).await
 }
 
 #[derive(Serialize, sqlx::FromRow)]

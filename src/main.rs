@@ -6,7 +6,8 @@ use anyhow::Context;
 use axum::{
     Router,
     http::{HeaderValue, header},
-    routing::get_service,
+    response::Redirect,
+    routing::{get, get_service},
 };
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use tower_http::{
@@ -68,11 +69,19 @@ async fn main() -> anyhow::Result<()> {
     let page = |file: &str| get_service(ServeFile::new(dir.join(file)));
     let app = Router::new()
         .nest("/api", api::router())
-        .route("/", page("app.html"))
-        .route("/app", page("app.html"))
+        // App locataire (PWA) : /app/
+        .route("/", get(|| async { Redirect::temporary("/app/") }))
+        .route("/app", get(|| async { Redirect::permanent("/app/") }))
+        .route("/app/", page("app.html"))
+        .route("/app/installer", page("install-app.html"))
         .route("/join/{code}", page("app.html"))
+        // App admin (PWA distincte) : /admin/
+        .route("/admin", get(|| async { Redirect::permanent("/admin/") }))
+        .route("/admin/", page("admin.html"))
+        .route("/admin/installer", page("install-admin.html"))
+        .route("/admin/print/{id}", page("print.html"))
+        // Page visiteur (QR code)
         .route("/b/{slug}", page("ring.html"))
-        .route("/print/{id}", page("print.html"))
         .fallback_service(ServeDir::new(&dir))
         .layer(RequestBodyLimitLayer::new(64 * 1024))
         .layer(SetResponseHeaderLayer::overriding(

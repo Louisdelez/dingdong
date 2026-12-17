@@ -4,13 +4,13 @@
 (async () => {
   const { icons, esc, api } = DD;
   const poster = document.getElementById("poster");
-  const id = location.pathname.split("/").filter(Boolean)[1];
-  document.getElementById("back").href = `/app#/immeubles/${encodeURIComponent(id)}`;
+  const id = location.pathname.split("/").filter(Boolean).pop();
+  document.getElementById("back").href = `/admin/#/immeubles/${encodeURIComponent(id)}`;
   document.getElementById("print").addEventListener("click", () => window.print());
 
   try {
-    const { building } = await api("GET", `/api/buildings/${encodeURIComponent(id)}`);
-    const res = await fetch(`/api/buildings/${encodeURIComponent(id)}/qr.svg`, { credentials: "same-origin" });
+    const { building } = await api("GET", `/api/admin/buildings/${encodeURIComponent(id)}`);
+    const res = await fetch(`/api/admin/buildings/${encodeURIComponent(id)}/qr.svg`, { credentials: "same-origin" });
     if (!res.ok) throw new Error("QR code indisponible.");
     const qr = await res.text();
     document.title = `Affiche · ${building.name}`;
@@ -33,7 +33,7 @@
     svg.removeAttribute("height");
     document.getElementById("qr").append(document.importNode(svg, true));
   } catch (err) {
-    if (err.status === 401) location.href = "/app";
+    if (err.status === 401 || err.status === 403) location.href = "/admin/";
     poster.innerHTML = `<p class="error">${esc(err.message)}</p>`;
   }
 })();

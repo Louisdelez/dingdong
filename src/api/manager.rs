@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use crate::{
     AppState,
-    auth::{Auth, User},
+    auth::{Admin, User},
     error::{AppError, AppResult},
     util::{clean_text, new_invite_code, new_slug},
 };
@@ -77,15 +77,7 @@ async fn ensure_doorbell(st: &AppState, user: &User, id: Uuid) -> AppResult<()> 
     if ok { Ok(()) } else { Err(AppError::NotFound) }
 }
 
-fn require_manager(user: &User) -> AppResult<()> {
-    if user.is_manager {
-        Ok(())
-    } else {
-        Err(AppError::Forbidden)
-    }
-}
-
-pub async fn list(State(st): State<AppState>, Auth(user): Auth) -> AppResult<Json<Value>> {
+pub async fn list(State(st): State<AppState>, Admin(user): Admin) -> AppResult<Json<Value>> {
     let buildings: Vec<BuildingSummary> = sqlx::query_as(
         "SELECT b.id, b.name, b.address, b.slug,
                 count(d.id) AS doorbells, count(d.user_id) AS active
@@ -110,10 +102,9 @@ pub struct CreateBody {
 
 pub async fn create(
     State(st): State<AppState>,
-    Auth(user): Auth,
+    Admin(user): Admin,
     Json(b): Json<CreateBody>,
 ) -> AppResult<Json<Value>> {
-    require_manager(&user)?;
     let name = clean_text(&b.name, 60);
     if name.is_empty() {
         return Err(AppError::bad("Donnez un nom au bâtiment."));
@@ -145,7 +136,7 @@ pub async fn create(
 
 pub async fn get(
     State(st): State<AppState>,
-    Auth(user): Auth,
+    Admin(user): Admin,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<Value>> {
     let building = owned_building(&st, &user, id).await?;
@@ -178,7 +169,7 @@ pub struct UpdateBody {
 
 pub async fn update(
     State(st): State<AppState>,
-    Auth(user): Auth,
+    Admin(user): Admin,
     Path(id): Path<Uuid>,
     Json(b): Json<UpdateBody>,
 ) -> AppResult<Json<Value>> {
@@ -204,7 +195,7 @@ pub async fn update(
 
 pub async fn delete(
     State(st): State<AppState>,
-    Auth(user): Auth,
+    Admin(user): Admin,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<Value>> {
     owned_building(&st, &user, id).await?;
@@ -218,7 +209,7 @@ pub async fn delete(
 /// QR code SVG pointant vers la page visiteur du bâtiment.
 pub async fn qr(
     State(st): State<AppState>,
-    Auth(user): Auth,
+    Admin(user): Admin,
     Path(id): Path<Uuid>,
 ) -> AppResult<impl IntoResponse> {
     let building = owned_building(&st, &user, id).await?;
@@ -245,7 +236,7 @@ pub struct DoorbellBody {
 
 pub async fn add_doorbell(
     State(st): State<AppState>,
-    Auth(user): Auth,
+    Admin(user): Admin,
     Path(building_id): Path<Uuid>,
     Json(b): Json<DoorbellBody>,
 ) -> AppResult<Json<Value>> {
@@ -276,7 +267,7 @@ pub async fn add_doorbell(
 
 pub async fn update_doorbell(
     State(st): State<AppState>,
-    Auth(user): Auth,
+    Admin(user): Admin,
     Path(id): Path<Uuid>,
     Json(b): Json<DoorbellBody>,
 ) -> AppResult<Json<Value>> {
@@ -300,7 +291,7 @@ pub async fn update_doorbell(
 
 pub async fn delete_doorbell(
     State(st): State<AppState>,
-    Auth(user): Auth,
+    Admin(user): Admin,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<Value>> {
     ensure_doorbell(&st, &user, id).await?;
@@ -314,7 +305,7 @@ pub async fn delete_doorbell(
 /// Nouveau code d'invitation (l'ancien devient invalide).
 pub async fn renew_invite(
     State(st): State<AppState>,
-    Auth(user): Auth,
+    Admin(user): Admin,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<Value>> {
     ensure_doorbell(&st, &user, id).await?;
@@ -333,7 +324,7 @@ pub async fn renew_invite(
 /// Retire le résident de la sonnette et prépare une nouvelle invitation.
 pub async fn unlink(
     State(st): State<AppState>,
-    Auth(user): Auth,
+    Admin(user): Admin,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<Value>> {
     ensure_doorbell(&st, &user, id).await?;
@@ -352,7 +343,7 @@ pub async fn unlink(
 /// Le gestionnaire relie la sonnette à son propre compte.
 pub async fn claim(
     State(st): State<AppState>,
-    Auth(user): Auth,
+    Admin(user): Admin,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<Value>> {
     ensure_doorbell(&st, &user, id).await?;

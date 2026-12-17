@@ -50,14 +50,14 @@ self.addEventListener("notificationclick", (event) => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ kind: event.action }),
       }).catch(() => null);
-      if (!res || !res.ok) await self.clients.openWindow(`/app?ring=${data.id}`);
+      if (!res || !res.ok) await self.clients.openWindow(`/app/?ring=${data.id}`);
     })());
     return;
   }
-  const target = data.kind === "ring" ? `/app?ring=${data.id}` : "/app";
+  const target = data.kind === "ring" ? `/app/?ring=${data.id}` : "/app/";
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const existing = windows.find((c) => new URL(c.url).pathname.startsWith("/app") || new URL(c.url).pathname === "/");
+    const existing = windows.find((c) => new URL(c.url).pathname.startsWith("/app/"));
     if (existing) {
       await existing.focus();
       if (data.kind === "ring") existing.postMessage({ type: "dingdong", payload: data });

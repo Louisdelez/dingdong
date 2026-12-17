@@ -5,8 +5,22 @@
 DingDong remplace la sonnette d'une maison ou d'un immeuble par un simple QR code. Le visiteur (livreur, ami, technicien…) scanne l'affiche collée sur la porte, choisit la personne et appuie sur la sonnette. Le résident reçoit aussitôt une notification sur son téléphone, avec un message facultatif du visiteur (« C'est le livreur »).
 
 - **Visiteur** : aucune application ni compte. Un scan, un bouton, c'est sonné.
-- **Résident** : une application web (PWA) installée sur Android ou iPhone, avec notifications. Il répond au visiteur comme à un appel : **J'arrive**, **Je ne suis pas là** ou un message personnalisé (« J'arrive dans 5 minutes », « Laissez le colis devant la porte »). Le visiteur voit la réponse en direct tant que sa page reste ouverte.
-- **Gestionnaire** (propriétaire, régie, conciergerie) : crée le bâtiment, imprime l'affiche A4 et invite les résidents par lien ou par code.
+- **Résident** : l'app **DingDong** (PWA, `/app/`) installée sur Android ou iPhone, avec notifications. Il répond au visiteur comme à un appel : **J'arrive**, **Je ne suis pas là** ou un message personnalisé (« J'arrive dans 5 minutes », « Laissez le colis devant la porte »). Le visiteur voit la réponse en direct tant que sa page reste ouverte.
+- **Gestionnaire** (propriétaire, régie, conciergerie) : l'app séparée **DingDong Admin** (PWA, `/admin/`). Il crée le bâtiment, imprime l'affiche A4 et invite les résidents par lien ou par code.
+
+### Deux applications distinctes
+
+| | DingDong (locataire) | DingDong Admin |
+| --- | --- | --- |
+| Adresse | `/app/` | `/admin/` |
+| Contenu | Accueil, Historique, Réglages | Immeubles, Réglages |
+| Icône | cloche sur fond jaune | cloche sur fond noir, badge immeuble |
+| Notifications | oui | non |
+| Installation | `/app/installer` | `/admin/installer` |
+
+Chaque app a son propre manifeste, sa propre portée (`scope`) et sa propre session : on les installe séparément, et se connecter ou se déconnecter de l'une ne touche pas l'autre. Un même e-mail peut servir aux deux, par exemple pour un propriétaire qui habite aussi l'immeuble : il gère dans DingDong Admin et reçoit ses coups de sonnette dans DingDong.
+
+Les pages `…/installer` expliquent l'installation selon l'appareil (iPhone, Android, ordinateur), avec un bouton d'installation en un geste quand le navigateur le permet.
 
 Fonctionne pour une **maison** (une seule sonnette) comme pour un **immeuble** (une sonnette par logement, avec recherche par nom quand la liste est longue).
 
@@ -17,14 +31,14 @@ Affiche A4 (QR)  ──scan──▶  /b/<bâtiment>  ──« Sonner »──�
                             page visiteur                    + PostgreSQL               notification + sonnerie
 ```
 
-1. Le gestionnaire crée un bâtiment, puis une sonnette par logement.
+1. Dans DingDong Admin, le gestionnaire crée un bâtiment, puis une sonnette par logement.
 2. Chaque sonnette reçoit une invitation (lien `…/join/CODE` ou code `XXXX-XXXX`, valable 30 jours).
 3. Le résident ouvre le lien, crée son compte (ou se connecte) : la sonnette s'active à son nom.
-4. Il installe l'app et autorise les notifications.
+4. Il installe l'app DingDong et autorise les notifications.
 5. Quand on sonne, le résident répond depuis l'alerte plein écran (ou directement depuis la notification sur Android). Tout est conservé dans l'onglet **Historique**, classé par jour et par heure.
 6. Le gestionnaire imprime l'affiche (bouton **Affiche QR**), la plastifie et la colle sur la porte.
 
-Pour une maison, choisir **Maison** à la création : la sonnette est directement reliée au compte du gestionnaire.
+Pour une maison, choisir **Maison** à la création : la sonnette est directement reliée au compte du gestionnaire, qui reçoit ensuite les coups de sonnette dans l'app DingDong (même compte).
 
 ## Stack
 
@@ -93,6 +107,7 @@ Changer `PUBLIC_URL` après impression rend les affiches existantes obsolètes :
 
 | Méthode | Route | Accès |
 | --- | --- | --- |
+| **App DingDong** | | |
 | `POST` | `/api/auth/signup`, `/api/auth/login`, `/api/auth/logout` | public |
 | `GET` `PATCH` `DELETE` | `/api/me` | connecté |
 | `GET` | `/api/me/rings?before=&limit=` | connecté |
@@ -100,12 +115,16 @@ Changer `PUBLIC_URL` après impression rend les affiches existantes obsolètes :
 | `POST` | `/api/me/doorbells/{id}/leave` | résident |
 | `POST` | `/api/push/subscribe`, `/api/push/unsubscribe`, `/api/push/test` | connecté |
 | `GET` / `POST` | `/api/invites/{code}`, `/api/invites/{code}/accept` | public / connecté |
-| `GET` `POST` | `/api/buildings` | gestionnaire |
-| `GET` `PATCH` `DELETE` | `/api/buildings/{id}` | propriétaire |
-| `GET` | `/api/buildings/{id}/qr.svg` | propriétaire |
-| `POST` | `/api/buildings/{id}/doorbells` | propriétaire |
-| `PATCH` `DELETE` | `/api/doorbells/{id}` | propriétaire |
-| `POST` | `/api/doorbells/{id}/invite`, `/unlink`, `/claim` | propriétaire |
+| **App DingDong Admin** (session distincte) | | |
+| `POST` | `/api/admin/auth/signup`, `/api/admin/auth/login`, `/api/admin/auth/logout` | public |
+| `GET` `PATCH` `DELETE` | `/api/admin/me` | gestionnaire |
+| `GET` `POST` | `/api/admin/buildings` | gestionnaire |
+| `GET` `PATCH` `DELETE` | `/api/admin/buildings/{id}` | propriétaire |
+| `GET` | `/api/admin/buildings/{id}/qr.svg` | propriétaire |
+| `POST` | `/api/admin/buildings/{id}/doorbells` | propriétaire |
+| `PATCH` `DELETE` | `/api/admin/doorbells/{id}` | propriétaire |
+| `POST` | `/api/admin/doorbells/{id}/invite`, `/unlink`, `/claim` | propriétaire |
+| **Visiteurs** | | |
 | `GET` / `POST` | `/api/public/b/{slug}`, `/api/public/b/{slug}/ring` | public |
 | `GET` | `/api/public/rings/{jeton}` (réponse du résident) | public |
 

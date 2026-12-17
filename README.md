@@ -12,14 +12,16 @@ DingDong remplace la sonnette d'une maison ou d'un immeuble par un simple QR cod
 
 La page d'accueil (`/`) présente DingDong en quelques lignes et demande d'abord qui vous êtes :
 
-- **Locataire** → inscription dans l'app DingDong (`/app/`), avec le code envoyé par le propriétaire ;
-- **Propriétaire ou gérant** (maison, immeuble, régie) → inscription dans DingDong Admin (`/admin/`).
+- **Résident** : la personne qui habite le logement, locataire ou propriétaire → app **DingDong** (`/app/`), pour recevoir les coups de sonnette, avec le code d'invitation du gestionnaire ;
+- **Gestionnaire** : propriétaire, régie, concierge → app **DingDong Admin** (`/admin/`), pour gérer bâtiments, sonnettes, affiches et comptes associés.
 
-Chaque profil propose **Créer mon compte** ou **J'ai déjà un compte**. N'importe qui peut donc utiliser DingDong : le propriétaire crée son compte et sa résidence, puis ses locataires créent le leur dans l'app DingDong.
+Un propriétaire qui habite sa maison utilise les deux avec le même compte : DingDong Admin pour la gérer, DingDong pour recevoir ses coups de sonnette.
+
+Chaque profil propose **Créer mon compte** ou **J'ai déjà un compte**. N'importe qui peut donc utiliser DingDong : le gestionnaire crée son compte et son bâtiment, puis les résidents créent le leur dans l'app DingDong.
 
 ### Deux applications distinctes
 
-| | DingDong (locataire) | DingDong Admin |
+| | DingDong (utilisation) | DingDong Admin (gestion) |
 | --- | --- | --- |
 | Adresse | `/app/` | `/admin/` |
 | Contenu | Accueil, Historique, Réglages | Immeubles, Réglages |

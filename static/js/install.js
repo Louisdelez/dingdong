@@ -1,4 +1,4 @@
-// DingDong — page « Télécharger l'application » (locataire ou admin) :
+// DingDong — page « Télécharger l'application » (DingDong ou DingDong Admin) :
 // présentation de l'app, puis la marche à suivre sur iPhone, Android et ordinateur.
 "use strict";
 

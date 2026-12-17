@@ -1,4 +1,4 @@
-// DingDong Admin — application de gestion des immeubles, séparée de l'app locataire.
+// DingDong Admin — application de gestion (bâtiments, sonnettes, comptes), séparée de l'app DingDong.
 "use strict";
 
 (() => {
@@ -108,7 +108,7 @@
           <p class="error" id="auth-error" role="alert"></p>
           <button class="btn block accent" type="submit">${signup ? "Créer mon compte" : "Se connecter"}</button>
         </form>
-        <p class="small muted center section">Vous êtes locataire ? <a href="/app/">Ouvrir l'app DingDong</a></p>
+        <p class="small muted center section">Pour recevoir les coups de sonnette : <a href="/app/">app DingDong</a></p>
         <div class="section">${banner(false)}</div>
       </main>`;
 

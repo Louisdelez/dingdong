@@ -1,4 +1,4 @@
-// DingDong — application locataire : recevoir les coups de sonnette et y répondre.
+// DingDong — application d'utilisation : recevoir les coups de sonnette et y répondre.
 "use strict";
 
 (() => {
@@ -307,7 +307,7 @@
           <p class="error" id="auth-error" role="alert"></p>
           <button class="btn block accent" type="submit">${signup ? "Créer mon compte" : "Se connecter"}</button>
         </form>
-        <p class="small muted center section">Propriétaire ou gérant ? <a href="/admin/">Ouvrir DingDong Admin</a></p>
+        <p class="small muted center section">Vous gérez une maison ou un immeuble ? <a href="/admin/">DingDong Admin</a></p>
         <div class="section">${banner(false)}</div>
       </main>`;
 

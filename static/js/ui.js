@@ -1,4 +1,4 @@
-// DingDong — outils d'interface communs aux deux applications (locataire et admin).
+// DingDong — outils d'interface communs aux deux applications (DingDong et DingDong Admin).
 "use strict";
 
 const UI = (() => {

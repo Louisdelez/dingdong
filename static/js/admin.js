@@ -99,7 +99,7 @@
           <button class="btn block accent" type="submit">${signup ? "Créer mon compte gestionnaire" : "Se connecter"}</button>
         </form>
         <p class="tiny muted center section">Propriétaire, régie, concierge… Les résidents utilisent l'app DingDong.</p>
-        ${installed ? "" : `<p class="center section"><a class="link-install" href="/admin/installer">${icons.iosShare} Installer l'app sur ce téléphone</a></p>`}
+        ${installed ? "" : `<p class="center section"><a class="link-install" href="/admin/telecharger">Télécharger l'application</a></p>`}
       </main>`;
 
     on(app, "[data-mode]", (el) => { S.authMode = el.dataset.mode; renderAuth(); });
@@ -442,8 +442,8 @@
           <div class="section-head"><h2>Mes sonnettes</h2></div>
           <div class="card small">
             ${resident_doorbells > 1 ? `${resident_doorbells} sonnettes sont reliées` : "Une sonnette est reliée"} à votre compte.
-            Pour être prévenu quand on sonne, installez l'app <b>DingDong</b> et connectez-vous avec le même compte.
-            <a class="btn block ghost" style="margin-top:12px" href="/app/" target="_blank" rel="noopener">${icons.bellLine} Ouvrir l'app DingDong</a>
+            Pour être prévenu quand on sonne, téléchargez l'application <b>DingDong</b> et connectez-vous avec le même compte.
+            <a class="btn block ghost" style="margin-top:12px" href="/app/telecharger" target="_blank" rel="noopener">${icons.bellLine} Télécharger DingDong</a>
           </div>
         </section>` : ""}
 
@@ -456,7 +456,7 @@
         </section>
 
         ${installed ? "" : `<section class="section"><div class="list">
-          <a class="item" href="/admin/installer"><div class="grow"><div class="item-title">Installer l'app</div><div class="item-sub">Sur l'écran d'accueil, comme une vraie app</div></div><span class="chev">${icons.chev}</span></a>
+          <a class="item" href="/admin/telecharger"><div class="grow item-title">Télécharger l'application</div><span class="chev">${icons.chev}</span></a>
         </div></section>`}
 
         <p class="tiny muted center section">DingDong Admin · logiciel libre (licence MIT)</p>

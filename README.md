@@ -16,11 +16,11 @@ DingDong remplace la sonnette d'une maison ou d'un immeuble par un simple QR cod
 | Contenu | Accueil, Historique, Réglages | Immeubles, Réglages |
 | Icône | cloche sur fond jaune | cloche sur fond noir, badge immeuble |
 | Notifications | oui | non |
-| Installation | `/app/installer` | `/admin/installer` |
+| Téléchargement | `/app/telecharger` | `/admin/telecharger` |
 
 Chaque app a son propre manifeste, sa propre portée (`scope`) et sa propre session : on les installe séparément, et se connecter ou se déconnecter de l'une ne touche pas l'autre. Un même e-mail peut servir aux deux, par exemple pour un propriétaire qui habite aussi l'immeuble : il gère dans DingDong Admin et reçoit ses coups de sonnette dans DingDong.
 
-Les pages `…/installer` expliquent l'installation selon l'appareil (iPhone, Android, ordinateur), avec un bouton d'installation en un geste quand le navigateur le permet.
+Les pages `…/telecharger` tiennent en un bouton **Télécharger** : sur Android et ordinateur (Chrome, Edge), il installe l'app directement. Sur iPhone, Apple n'autorise pas l'installation en un geste : le bouton affiche alors les deux touches à faire (Partager, puis Sur l'écran d'accueil).
 
 Fonctionne pour une **maison** (une seule sonnette) comme pour un **immeuble** (une sonnette par logement, avec recherche par nom quand la liste est longue).
 

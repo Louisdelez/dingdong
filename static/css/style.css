@@ -470,24 +470,17 @@ button.item:active { background: var(--surface-2); }
 .admin-tag { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 3px 9px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 700; letter-spacing: .02em; }
 @media (prefers-color-scheme: dark) { .auth-hero .admin-hero { background: #2a2a2d; } }
 
-/* ---------- Page « Installer l'app » ---------- */
-.install-hero { display: grid; gap: 10px; justify-items: start; }
-.install-hero img { width: 64px; height: 64px; border-radius: 16px; box-shadow: 0 6px 18px rgb(0 0 0 / 14%); }
-.install-hero h1 { font-size: 24px; line-height: 1.2; }
-.install-hero .btn { margin-top: 6px; }
-.install-steps { font-size: 15px; line-height: 1.5; }
-.install-steps li + li { margin-top: 8px; }
-.inline-ico { display: inline; }
-.inline-ico svg { display: inline-block; width: 17px; height: 17px; vertical-align: -3px; }
-.install-after { margin: 10px 6px 0; }
-.install-other + .install-other { margin-top: 10px; }
-.install-other summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-weight: 600; list-style: none; }
-.install-other summary::-webkit-details-marker { display: none; }
-.install-other summary .chev { display: grid; place-items: center; width: 20px; height: 20px; }
-.install-other summary .chev svg { display: block; width: 18px; height: 18px; transition: transform .2s; }
-.install-other[open] summary .chev svg { transform: rotate(90deg); }
-.install-other[open] summary { margin-bottom: 12px; }
+/* ---------- Page « Télécharger l'application » ---------- */
+.download { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; padding-bottom: 60px; }
+.download-icon { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 14px 34px rgb(0 0 0 / 18%); margin-bottom: 8px; }
+.download h1 { font-size: 30px; }
+.download-btn { max-width: 320px; margin-top: 18px; font-size: 18px; padding: 16px; }
+.download-steps { list-style: none; margin: 22px 0 6px; padding: 16px 18px; display: grid; gap: 14px; width: 100%; max-width: 320px; text-align: left; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); font-size: 16px; counter-reset: dl; }
+.download-steps li { display: flex; align-items: center; gap: 12px; }
+.dl-ico { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2); color: var(--ink); }
+.dl-ico svg { width: 19px; height: 19px; }
+.dl-dots { font-size: 22px; font-weight: 800; line-height: 1; }
+.download-done { margin-top: 18px; font-size: 16px; }
 .link-install { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; text-decoration: none; }
 .link-install svg { width: 15px; height: 15px; }
-.install-steps + p { margin-top: 10px; }
 a.item { text-decoration: none; color: inherit; }

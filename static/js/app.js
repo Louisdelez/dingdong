@@ -306,7 +306,7 @@
           <p class="error" id="auth-error" role="alert"></p>
           <button class="btn block accent" type="submit">${signup ? "Créer mon compte" : "Se connecter"}</button>
         </form>
-        ${installed ? "" : `<p class="center section"><a class="link-install" href="/app/installer">${icons.iosShare} Installer l'app sur ce téléphone</a></p>`}
+        ${installed ? "" : `<p class="center section"><a class="link-install" href="/app/telecharger">Télécharger l'application</a></p>`}
       </main>`;
 
     on(app, "[data-mode]", (el) => { S.authMode = el.dataset.mode; renderAuth(); });
@@ -420,14 +420,9 @@
         </div>`;
       case "ios-browser":
         return `<div class="card notify-card">
-          <div><h3>Installez DingDong sur l'écran d'accueil</h3>
-          <p class="small muted" style="margin-top:4px">Sur iPhone, les notifications fonctionnent uniquement depuis l'app installée.</p></div>
-          <ol class="steps">
-            <li>Touchez <b>Partager</b> en bas de Safari</li>
-            <li>Choisissez <b>Sur l'écran d'accueil</b></li>
-            <li>Ouvrez <b>DingDong</b> depuis l'écran d'accueil</li>
-          </ol>
-          <a class="link-install" href="/app/installer">Voir le guide en détail ${icons.chev}</a>
+          <div><h3>Téléchargez l'application</h3>
+          <p class="small muted" style="margin-top:4px">Pour être prévenu quand on sonne.</p></div>
+          <a class="btn block accent" href="/app/telecharger">Télécharger</a>
         </div>`;
       case "denied":
         return `<div class="card notify-card">
@@ -634,12 +629,12 @@
             <div class="item">
               <div class="grow"><div class="item-title">Notifications</div><div class="item-sub">${{
                 on: "Actives", off: "Désactivées", denied: "Bloquées dans les réglages du téléphone",
-                "ios-browser": "Installez d'abord l'app sur l'écran d'accueil", unsupported: "Non prises en charge ici",
+                "ios-browser": "Téléchargez d'abord l'application", unsupported: "Non prises en charge ici",
               }[S.push]}</div></div>
               ${canToggle ? `<label class="switch"><input type="checkbox" id="push-toggle" ${S.push === "on" ? "checked" : ""} aria-label="Notifications"><span></span></label>` : ""}
             </div>
             ${S.push === "on" ? `<button class="item" data-test><div class="grow item-title">Envoyer une notification de test</div><span class="chev">${icons.chev}</span></button>` : ""}
-            ${installed ? "" : `<a class="item" href="/app/installer"><div class="grow"><div class="item-title">Installer l'app</div><div class="item-sub">Sur l'écran d'accueil, comme une vraie app</div></div><span class="chev">${icons.chev}</span></a>`}
+            ${installed ? "" : `<a class="item" href="/app/telecharger"><div class="grow item-title">Télécharger l'application</div><span class="chev">${icons.chev}</span></a>`}
           </div>
         </section>
 

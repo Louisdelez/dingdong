@@ -446,6 +446,7 @@ button.item:active { background: var(--surface-2); }
 .poster .p-brand .brand-mark svg { width: 24px; height: 24px; }
 .poster .p-title { margin-top: 14mm; font-size: 64px; font-weight: 850; letter-spacing: -0.035em; line-height: 1; }
 .poster .p-building { margin-top: 5mm; font-size: 26px; font-weight: 650; color: #444; }
+.poster .p-address { margin-top: 2mm; font-size: 19px; font-weight: 500; color: #666; }
 .poster .p-qr { margin-top: 12mm; padding: 9mm; border: 3px solid #111; border-radius: 10mm; }
 .poster .p-qr svg { width: 105mm; height: 105mm; }
 .poster .p-steps { margin-top: 12mm; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8mm; width: 100%; }

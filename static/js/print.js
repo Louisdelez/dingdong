@@ -18,6 +18,7 @@
       <div class="p-brand"><span class="brand-mark">${icons.bell}</span>DingDong</div>
       <h1 class="p-title">Sonnez ici</h1>
       <p class="p-building">${esc(building.name)}</p>
+      ${building.address ? `<p class="p-address">${esc(building.address)}</p>` : ""}
       <div class="p-qr" id="qr"></div>
       <div class="p-steps">
         <div class="p-step"><b>1</b><span>Scannez avec l'appareil photo</span></div>

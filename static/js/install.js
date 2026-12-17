@@ -40,9 +40,10 @@
       title: "iPhone et iPad",
       steps: [
         "Ouvrez cette page dans <b>Safari</b>.",
-        `Touchez le bouton <b>Partager</b> ${share} en bas de l'écran.`,
-        "Choisissez <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.",
+        `Touchez <b>Partager</b> ${share}, dans le menu en bas de Safari.`,
+        "Choisissez <b>Sur l'écran d'accueil</b> (sous <b>En voir plus</b>), puis <b>Ajouter</b>.",
       ],
+      demo: { src: "/img/installer-iphone.gif", width: 320, height: 695, alt: "Démonstration sur iPhone : menu de Safari, Partager, Sur l'écran d'accueil, Ajouter" },
       note: "Apple ne permet pas le téléchargement en un clic : il faut passer par Safari.",
     },
     android: {
@@ -81,6 +82,7 @@
           ${mine ? `<span class="chip ok">Votre appareil</span>` : ""}
         </div>
         <ol class="dl-steps">${p.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
+        ${p.demo ? `<figure class="dl-demo"><img src="${p.demo.src}" width="${p.demo.width}" height="${p.demo.height}" alt="${esc(p.demo.alt)}" loading="lazy" decoding="async"></figure>` : ""}
         ${p.note ? `<p class="tiny muted">${esc(p.note)}</p>` : ""}
       </section>`;
   };

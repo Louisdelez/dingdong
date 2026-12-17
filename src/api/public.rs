@@ -1,0 +1,125 @@
+//! Page visiteur : aucune connexion requise.
+
+use std::time::Duration;
+
+use axum::{
+    Json,
+    extract::{Path, State},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use crate::{
+    AppState,
+    error::{AppError, AppResult},
+    push,
+    util::{ClientIp, clean_text},
+};
+
+pub const MESSAGE_MAX: usize = 80;
+
+#[derive(Serialize, sqlx::FromRow)]
+struct PublicDoorbell {
+    id: Uuid,
+    label: String,
+    unit: String,
+}
+
+pub async fn building(State(st): State<AppState>, Path(slug): Path<String>) -> AppResult<Json<Value>> {
+    let (id, name, address): (Uuid, String, String) =
+        sqlx::query_as("SELECT id, name, address FROM buildings WHERE slug = $1")
+            .bind(&slug)
+            .fetch_optional(&st.db)
+            .await?
+            .ok_or(AppError::NotFound)?;
+    // Seules les sonnettes reliées à un résident sont proposées aux visiteurs.
+    let doorbells: Vec<PublicDoorbell> = sqlx::query_as(
+        "SELECT id, label, unit FROM doorbells
+         WHERE building_id = $1 AND user_id IS NOT NULL
+         ORDER BY lower(label), unit",
+    )
+    .bind(id)
+    .fetch_all(&st.db)
+    .await?;
+    Ok(Json(json!({
+        "building": { "name": name, "address": address },
+        "doorbells": doorbells,
+        "message_max": MESSAGE_MAX,
+    })))
+}
+
+#[derive(Deserialize)]
+pub struct RingBody {
+    doorbell_id: Uuid,
+    #[serde(default)]
+    message: String,
+}
+
+pub async fn ring(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    Path(slug): Path<String>,
+    Json(b): Json<RingBody>,
+) -> AppResult<Json<Value>> {
+    let row: Option<(Uuid, String, String, String)> = sqlx::query_as(
+        "SELECT d.user_id, d.label, d.unit, b.name FROM doorbells d
+         JOIN buildings b ON b.id = d.building_id
+         WHERE b.slug = $1 AND d.id = $2 AND d.user_id IS NOT NULL",
+    )
+    .bind(&slug)
+    .bind(b.doorbell_id)
+    .fetch_optional(&st.db)
+    .await?;
+    let (user_id, label, unit, building_name) = row.ok_or(AppError::NotFound)?;
+
+    // Anti-abus : un coup toutes les 5 s par sonnette, 15 coups / 5 min par visiteur.
+    if !st
+        .limiter
+        .allow(format!("ring:{}", b.doorbell_id), 1, Duration::from_secs(5))
+    {
+        return Err(AppError::bad(
+            "Vous venez de sonner. Patientez quelques secondes.",
+        ));
+    }
+    st.limiter
+        .check(format!("ring-ip:{ip}"), 15, Duration::from_secs(300))?;
+
+    let message = clean_text(&b.message, MESSAGE_MAX);
+    let message = (!message.is_empty()).then_some(message);
+    let (ring_id, created_at): (i64, chrono::DateTime<chrono::Utc>) =
+        sqlx::query_as("INSERT INTO rings (doorbell_id, message) VALUES ($1, $2) RETURNING id, created_at")
+            .bind(b.doorbell_id)
+            .bind(&message)
+            .fetch_one(&st.db)
+            .await?;
+    let sound: String = sqlx::query_scalar("SELECT sound FROM users WHERE id = $1")
+        .bind(user_id)
+        .fetch_one(&st.db)
+        .await?;
+
+    let place = if unit.is_empty() {
+        building_name.clone()
+    } else {
+        format!("{building_name} · {unit}")
+    };
+    let payload = json!({
+        "kind": "ring",
+        "id": ring_id,
+        "title": "On sonne à la porte",
+        "body": match &message {
+            Some(m) => format!("« {m} »\n{place}"),
+            None => format!("Quelqu'un vous attend en bas.\n{place}"),
+        },
+        "message": message,
+        "building": building_name,
+        "label": label,
+        "unit": unit,
+        "sound": sound,
+        "at": created_at,
+    });
+    // Une sonnerie de plus de 2 minutes ne sert plus à rien : TTL court.
+    let delivered = push::notify_user(&st.db, &st.pusher, user_id, &payload, 120).await?;
+    tracing::info!(ring = ring_id, delivered, "coup de sonnette");
+    Ok(Json(json!({ "ok": true })))
+}

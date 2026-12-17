@@ -1,0 +1,39 @@
+[package]
+name = "dingdong"
+version = "0.1.0"
+edition = "2024"
+description = "Sonnette connectée : un QR code sur la porte, une notification sur le téléphone du résident."
+license = "MIT"
+repository = "https://github.com/Louisdelez/dingdong"
+publish = false
+
+[dependencies]
+anyhow = "1"
+argon2 = "0.5"
+axum = "0.8"
+base64 = "0.22"
+dotenvy = "0.15"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "migrate", "macros"] }
+chrono = { version = "0.4", features = ["serde"] }
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["fs", "trace", "limit", "set-header"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+
+# Web Push (RFC 8030 / 8291 / 8292) en Rust pur : pas d'OpenSSL.
+p256 = { version = "0.13", features = ["ecdh", "ecdsa"] }
+hkdf = "0.12"
+sha2 = "0.10"
+aes-gcm = "0.10"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

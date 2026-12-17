@@ -1,0 +1,32 @@
+# DingDong + PostgreSQL. Démarrage : docker compose up -d --build
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dingdong
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dingdong}
+      POSTGRES_DB: dingdong
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dingdong"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://dingdong:${POSTGRES_PASSWORD:-dingdong}@db:5432/dingdong
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:contact@example.com}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    ports:
+      - "${DINGDONG_PORT:-8080}:8080"
+
+volumes:
+  db-data:

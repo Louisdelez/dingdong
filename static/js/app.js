@@ -281,6 +281,7 @@
     const inv = S.invite?.info;
     app.innerHTML = `
       <main class="page auth">
+        ${installed ? "" : `<a class="auth-back" href="/">${icons.back} Accueil</a>`}
         <div class="auth-hero">
           <div class="bell-hero">${icons.bell}</div>
           <h1>DingDong</h1>
@@ -306,6 +307,7 @@
           <p class="error" id="auth-error" role="alert"></p>
           <button class="btn block accent" type="submit">${signup ? "Créer mon compte" : "Se connecter"}</button>
         </form>
+        <p class="small muted center section">Propriétaire ou gérant ? <a href="/admin/">Ouvrir DingDong Admin</a></p>
         <div class="section">${banner(false)}</div>
       </main>`;
 
@@ -730,8 +732,12 @@
   async function boot() {
     const join = location.pathname.match(/^\/join\/([^/?#]+)/);
     const pendingCode = join ? decodeURIComponent(join[1]) : sessionStorage.getItem("dd_invite");
-    const ringId = new URLSearchParams(location.search).get("ring");
-    if (join || ringId) history.replaceState(null, "", "/app/" + location.hash);
+    const params = new URLSearchParams(location.search);
+    const ringId = params.get("ring");
+    // Arrivée depuis le site vitrine : ?compte=nouveau (inscription) ou ?compte=connexion.
+    const compte = params.get("compte");
+    if (compte === "nouveau") S.authMode = "signup";
+    if (join || ringId || compte) history.replaceState(null, "", "/app/" + location.hash);
 
     if (pendingCode) {
       sessionStorage.setItem("dd_invite", pendingCode);

@@ -8,6 +8,16 @@ DingDong remplace la sonnette d'une maison ou d'un immeuble par un simple QR cod
 - **Résident** : l'app **DingDong** (PWA, `/app/`) installée sur Android ou iPhone, avec notifications. Il répond au visiteur comme à un appel : **J'arrive**, **Je ne suis pas là** ou un message personnalisé (« J'arrive dans 5 minutes », « Laissez le colis devant la porte »). Le visiteur voit la réponse en direct tant que sa page reste ouverte.
 - **Gestionnaire** (propriétaire, régie, conciergerie) : l'app séparée **DingDong Admin** (PWA, `/admin/`). Il crée le bâtiment, imprime l'affiche A4 et invite les résidents par lien ou par code.
 
+### Site vitrine
+
+La page d'accueil (`/`) présente DingDong en quelques lignes et demande d'abord qui vous êtes, comme sur Pronote :
+
+- **Locataire** → inscription dans l'app DingDong (`/app/`), avec le code envoyé par le propriétaire ;
+- **Propriétaire** (maison ou immeuble) → inscription dans DingDong Admin (`/admin/`) ;
+- **Gérant ou régie** → inscription dans DingDong Admin.
+
+Chaque profil propose **Créer mon compte** ou **J'ai déjà un compte**. N'importe qui peut donc utiliser DingDong : le propriétaire crée son compte et sa résidence, puis ses locataires créent le leur dans l'app DingDong.
+
 ### Deux applications distinctes
 
 | | DingDong (locataire) | DingDong Admin |

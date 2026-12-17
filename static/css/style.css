@@ -535,3 +535,6 @@ a.item { text-decoration: none; color: inherit; }
   .dl-badges .dl-badge svg { width: 22px; height: 22px; }
   .dl-badges .dl-badge small { font-size: 10px; }
 }
+
+.auth-back { display: inline-flex; align-items: center; gap: 2px; margin-bottom: 8px; color: var(--muted); font-size: 14.5px; font-weight: 600; text-decoration: none; }
+.auth-back svg { width: 18px; height: 18px; }

@@ -69,8 +69,9 @@ async fn main() -> anyhow::Result<()> {
     let page = |file: &str| get_service(ServeFile::new(dir.join(file)));
     let app = Router::new()
         .nest("/api", api::router())
+        // Site vitrine : choix du profil (locataire, propriétaire, gérant)
+        .route("/", page("home.html"))
         // App locataire (PWA) : /app/
-        .route("/", get(|| async { Redirect::temporary("/app/") }))
         .route("/app", get(|| async { Redirect::permanent("/app/") }))
         .route("/app/", page("app.html"))
         .route("/app/telecharger", page("install-app.html"))

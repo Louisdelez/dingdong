@@ -69,5 +69,48 @@ const UI = (() => {
     });
   }
 
-  return { on, fmtCode, fullName, initials, fmtTime, copy, sheet, confirmSheet };
+  // ---------- Téléchargement de l'app ----------
+
+  const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+  // Trois boutons façon store : iPhone, Android, Ordinateur. `base` précède #ios / #android / #desktop.
+  function platformBadges(base) {
+    const { icons } = DD;
+    const badge = (key, logo, label) =>
+      `<a class="dl-badge dl-badge-${key}" href="${base}${key}" data-platform="${key}">${logo}<span><small>Télécharger sur</small>${label}</span></a>`;
+    return `<div class="dl-badges">
+      ${badge("ios", icons.apple, "iPhone")}
+      ${badge("android", icons.android, "Android")}
+      ${badge("desktop", icons.desktop, "Ordinateur")}
+    </div>`;
+  }
+
+  // Bandeau « Télécharger l'application », masqué une fois l'app téléchargée ou le bandeau fermé.
+  function downloadBanner({ name, root, icon, tagline, closable = true }) {
+    const key = `dd_dl_banner_${root}`;
+    if (installed() || (closable && localStorage.getItem(key))) return "";
+    return `<aside class="dl-banner" data-banner="${esc(key)}">
+      ${closable ? `<button class="dl-banner-close" data-banner-close aria-label="Fermer">${DD.icons.close}</button>` : ""}
+      <div class="dl-banner-head">
+        <img src="${icon}" alt="" width="44" height="44">
+        <div><b>${esc(name)} sur votre téléphone</b><span>${esc(tagline)}</span></div>
+      </div>
+      ${platformBadges(`${root}telecharger#`)}
+    </aside>`;
+  }
+
+  function bindDownloadBanner(root) {
+    root.querySelectorAll("[data-banner-close]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const el = btn.closest(".dl-banner");
+        localStorage.setItem(el.dataset.banner, "1");
+        el.remove();
+      }),
+    );
+  }
+
+  return {
+    on, fmtCode, fullName, initials, fmtTime, copy, sheet, confirmSheet,
+    installed, platformBadges, downloadBanner, bindDownloadBanner,
+  };
 })();

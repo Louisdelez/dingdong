@@ -20,7 +20,7 @@ DingDong remplace la sonnette d'une maison ou d'un immeuble par un simple QR cod
 
 Chaque app a son propre manifeste, sa propre portée (`scope`) et sa propre session : on les installe séparément, et se connecter ou se déconnecter de l'une ne touche pas l'autre. Un même e-mail peut servir aux deux, par exemple pour un propriétaire qui habite aussi l'immeuble : il gère dans DingDong Admin et reçoit ses coups de sonnette dans DingDong.
 
-Les pages `…/telecharger` tiennent en un bouton **Télécharger** : sur Android et ordinateur (Chrome, Edge), il installe l'app directement. Sur iPhone, Apple n'autorise pas l'installation en un geste : le bouton affiche alors les deux touches à faire (Partager, puis Sur l'écran d'accueil).
+Les pages `…/telecharger` présentent l'app comme une application iPhone et Android : boutons **Télécharger sur iPhone / Android / Ordinateur**, puis une carte par plateforme (logo Apple, Android, ordinateur) avec trois étapes. La carte de l'appareil utilisé est mise en avant. Sur Android et ordinateur (Chrome, Edge), le bouton **Télécharger** installe l'app en un clic ; sur iPhone, Apple impose de passer par Safari → Partager → Sur l'écran d'accueil. Tant que l'app n'est pas téléchargée, un bandeau discret avec ces trois boutons s'affiche dans l'app (on peut le fermer).
 
 Fonctionne pour une **maison** (une seule sonnette) comme pour un **immeuble** (une sonnette par logement, avec recherche par nom quand la liste est longue).
 

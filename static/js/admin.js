@@ -72,6 +72,15 @@
     return r.id ? renderBuilding(r.id) : renderBuildings();
   }
 
+  const banner = (closable) =>
+    UI.downloadBanner({
+      name: "DingDong Admin",
+      root: "/admin/",
+      icon: "/icons/admin-192.png",
+      tagline: "Une vraie application, sans store",
+      closable,
+    });
+
   // ---------- Connexion / inscription ----------
 
   function renderAuth() {
@@ -99,7 +108,7 @@
           <button class="btn block accent" type="submit">${signup ? "Créer mon compte gestionnaire" : "Se connecter"}</button>
         </form>
         <p class="tiny muted center section">Propriétaire, régie, concierge… Les résidents utilisent l'app DingDong.</p>
-        ${installed ? "" : `<p class="center section"><a class="link-install" href="/admin/telecharger">Télécharger l'application</a></p>`}
+        <div class="section">${banner(false)}</div>
       </main>`;
 
     on(app, "[data-mode]", (el) => { S.authMode = el.dataset.mode; renderAuth(); });
@@ -159,9 +168,11 @@
             <p>Créez votre premier bâtiment : une maison ou un immeuble.</p>
             <button class="btn accent" style="margin-top:16px" data-new>${icons.plus} Nouveau bâtiment</button>
           </div>`}
+        ${banner(true) && `<div class="section">${banner(true)}</div>`}
       </main>
       ${tabbar("immeubles")}`;
     bindTabbar();
+    UI.bindDownloadBanner(app);
     on(app, "[data-new]", newBuildingSheet);
     on(app, "[data-open]", (el) => go(`#/immeubles/${el.dataset.open}`));
   }

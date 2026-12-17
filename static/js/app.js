@@ -306,7 +306,7 @@
           <p class="error" id="auth-error" role="alert"></p>
           <button class="btn block accent" type="submit">${signup ? "Créer mon compte" : "Se connecter"}</button>
         </form>
-        ${installed ? "" : `<p class="center section"><a class="link-install" href="/app/telecharger">Télécharger l'application</a></p>`}
+        <div class="section">${banner(false)}</div>
       </main>`;
 
     on(app, "[data-mode]", (el) => { S.authMode = el.dataset.mode; renderAuth(); });
@@ -419,11 +419,8 @@
           <button class="btn small ghost" data-test>Tester</button>
         </div>`;
       case "ios-browser":
-        return `<div class="card notify-card">
-          <div><h3>Téléchargez l'application</h3>
-          <p class="small muted" style="margin-top:4px">Pour être prévenu quand on sonne.</p></div>
-          <a class="btn block accent" href="/app/telecharger">Télécharger</a>
-        </div>`;
+        // Sur iPhone, pas de notifications sans l'app téléchargée : le bandeau reste affiché.
+        return banner(false);
       case "denied":
         return `<div class="card notify-card">
           <div><h3>Notifications bloquées</h3>
@@ -443,6 +440,15 @@
     }
   }
 
+  const banner = (closable) =>
+    UI.downloadBanner({
+      name: "DingDong",
+      root: "/app/",
+      icon: "/icons/icon-192.png",
+      tagline: "Une vraie application, sans store",
+      closable,
+    });
+
   function renderHome() {
     const { user, doorbells } = S.me;
     const many = doorbells.length > 1;
@@ -452,6 +458,7 @@
           <div class="grow"><div class="brand"><span class="brand-mark">${icons.bell}</span>DingDong</div></div>
         </div>
         <h1>Bonjour ${esc(user.first_name)}</h1>
+        ${S.push === "ios-browser" ? "" : banner(true) && `<div class="section">${banner(true)}</div>`}
         <div class="section">${notifyCard()}</div>
 
         <section class="section">
@@ -481,6 +488,7 @@
       ${tabbar("accueil")}`;
 
     bindTabbar();
+    UI.bindDownloadBanner(app);
     on(app, "[data-join]", joinWithCode);
     on(app, "[data-enable]", (btn) => busy(btn, async () => { await enablePush(); render(); toast("Notifications activées"); }));
     on(app, "[data-test]", testPush);

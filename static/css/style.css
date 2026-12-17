@@ -471,16 +471,67 @@ button.item:active { background: var(--surface-2); }
 @media (prefers-color-scheme: dark) { .auth-hero .admin-hero { background: #2a2a2d; } }
 
 /* ---------- Page « Télécharger l'application » ---------- */
-.download { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; padding-bottom: 60px; }
-.download-icon { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 14px 34px rgb(0 0 0 / 18%); margin-bottom: 8px; }
-.download h1 { font-size: 30px; }
-.download-btn { max-width: 320px; margin-top: 18px; font-size: 18px; padding: 16px; }
-.download-steps { list-style: none; margin: 22px 0 6px; padding: 16px 18px; display: grid; gap: 14px; width: 100%; max-width: 320px; text-align: left; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); font-size: 16px; counter-reset: dl; }
-.download-steps li { display: flex; align-items: center; gap: 12px; }
-.dl-ico { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2); color: var(--ink); }
-.dl-ico svg { width: 19px; height: 19px; }
-.dl-dots { font-size: 22px; font-weight: 800; line-height: 1; }
-.download-done { margin-top: 18px; font-size: 16px; }
+.download { max-width: 1000px; margin: 0 auto; padding: calc(18px + var(--safe-top)) 18px calc(40px + var(--safe-bottom)); display: grid; gap: 16px; }
+.dl-back { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); text-decoration: none; font-size: 15px; font-weight: 600; justify-self: start; }
+.dl-back svg { width: 18px; height: 18px; }
+.dl-hero { display: flex; gap: 20px; align-items: flex-start; padding: 24px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.dl-hero img { flex: none; width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 10px 26px rgb(0 0 0 / 18%); }
+.dl-hero-text { display: grid; gap: 10px; min-width: 0; }
+.dl-hero h1 { font-size: 26px; line-height: 1.15; }
+.dl-badge { display: inline-flex; align-items: center; gap: 9px; padding: 8px 16px 8px 12px; border-radius: 12px; background: #141414; color: #fff; text-decoration: none; font-weight: 700; font-size: 17px; line-height: 1.05; border: 1px solid rgb(255 255 255 / 14%); }
+.dl-badge svg { width: 24px; height: 24px; }
+.dl-badge small { display: block; font-size: 10.5px; font-weight: 500; opacity: .75; letter-spacing: .02em; }
+.dl-get { justify-self: start; margin-top: 4px; }
+.dl-notice { padding: 12px 16px; border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--warn); font-size: 14px; line-height: 1.45; }
+.dl-grid { display: grid; gap: 14px; }
+.dl-card { padding: 20px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); border: 2px solid transparent; display: grid; gap: 12px; align-content: start; transition: border-color .3s; }
+.dl-card.mine { border-color: var(--accent); }
+.dl-card.flash { animation: dl-flash 1.2s ease; }
+@keyframes dl-flash { 0%, 60% { box-shadow: 0 0 0 6px rgb(255 194 26 / 45%); } 100% { box-shadow: var(--shadow); } }
+.dl-card-head { display: flex; align-items: center; gap: 10px; }
+.dl-card-head h2 { font-size: 18px; flex: 1; }
+.dl-logo { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2); color: var(--ink); }
+.dl-logo svg { width: 21px; height: 21px; }
+.dl-logo-android { color: #3ddc84; background: #3ddc8422; }
+.dl-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.dl-steps b { color: var(--ink); }
+.inline-ico svg { display: inline-block; width: 17px; height: 17px; vertical-align: -3px; color: var(--ink); }
+.dl-after { margin-top: 4px; }
+@media (min-width: 760px) {
+  .download { padding-top: 32px; gap: 20px; }
+  .dl-grid { grid-template-columns: repeat(3, 1fr); }
+  .dl-hero { padding: 28px; }
+  .dl-hero h1 { font-size: 30px; }
+}
+@media (max-width: 420px) {
+  .dl-hero { flex-direction: column; }
+}
+@media (prefers-color-scheme: dark) {
+  .dl-badge { background: #000; }
+  .dl-notice { background: rgb(183 121 31 / 16%); color: #e9b45c; }
+}
 .link-install { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; text-decoration: none; }
 .link-install svg { width: 15px; height: 15px; }
 a.item { text-decoration: none; color: inherit; }
+
+/* ---------- Bandeau « Télécharger l'application » ---------- */
+.dl-banner { position: relative; display: grid; gap: 14px; padding: 16px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); border: 1px solid var(--line); }
+.dl-banner-head { display: flex; align-items: center; gap: 12px; padding-right: 26px; }
+.dl-banner-head img { flex: none; width: 44px; height: 44px; border-radius: 11px; box-shadow: 0 0 0 1px var(--line); }
+.dl-banner-head b { display: block; font-size: 16px; line-height: 1.25; }
+.dl-banner-head span { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.dl-banner-close { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.dl-banner-close svg { width: 18px; height: 18px; }
+.dl-badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dl-banner .dl-badges { margin: 0; }
+.dl-badges .dl-badge { flex-direction: column; justify-content: center; gap: 5px; padding: 10px 6px; text-align: center; font-size: 14px; }
+.dl-badges .dl-badge svg { width: 20px; height: 20px; }
+.dl-badges .dl-badge small { font-size: 9.5px; margin-bottom: 1px; }
+.dl-badge-android svg { color: #3ddc84; }
+@media (min-width: 560px) {
+  .dl-banner { grid-template-columns: 1fr auto; align-items: center; padding-right: 48px; }
+  .dl-badges { display: flex; flex-wrap: wrap; }
+  .dl-badges .dl-badge { flex-direction: row; text-align: left; padding: 8px 14px 8px 10px; font-size: 16px; }
+  .dl-badges .dl-badge svg { width: 22px; height: 22px; }
+  .dl-badges .dl-badge small { font-size: 10px; }
+}

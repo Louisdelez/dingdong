@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, header},
     response::{IntoResponse, Response},
 };
@@ -255,22 +255,97 @@ struct RingItem {
     message: Option<String>,
     created_at: DateTime<Utc>,
     label: String,
+    unit: String,
     building_name: String,
+    reply_kind: Option<String>,
+    reply_message: Option<String>,
+    replied_at: Option<DateTime<Utc>>,
 }
 
-pub async fn rings(State(st): State<AppState>, Auth(user): Auth) -> AppResult<Json<Value>> {
-    let rings: Vec<RingItem> = sqlx::query_as(
-        "SELECT r.id, r.message, r.created_at, d.label, b.name AS building_name
+#[derive(Deserialize)]
+pub struct RingsQuery {
+    /// Pagination : renvoie les coups de sonnette plus anciens que cet identifiant.
+    before: Option<i64>,
+    limit: Option<i64>,
+}
+
+/// Historique complet des coups de sonnette du résident, du plus récent au plus ancien.
+pub async fn rings(
+    State(st): State<AppState>,
+    Auth(user): Auth,
+    Query(q): Query<RingsQuery>,
+) -> AppResult<Json<Value>> {
+    let limit = q.limit.unwrap_or(30).clamp(1, 100);
+    let mut rings: Vec<RingItem> = sqlx::query_as(
+        "SELECT r.id, r.message, r.created_at, d.label, d.unit, b.name AS building_name,
+                r.reply_kind, r.reply_message, r.replied_at
          FROM rings r
          JOIN doorbells d ON d.id = r.doorbell_id
          JOIN buildings b ON b.id = d.building_id
-         WHERE d.user_id = $1 AND r.created_at >= d.linked_at
-         ORDER BY r.created_at DESC LIMIT 20",
+         WHERE d.user_id = $1 AND r.created_at >= d.linked_at AND ($2::BIGINT IS NULL OR r.id < $2)
+         ORDER BY r.id DESC LIMIT $3",
     )
     .bind(user.id)
+    .bind(q.before)
+    .bind(limit + 1)
     .fetch_all(&st.db)
     .await?;
-    Ok(Json(json!({ "rings": rings })))
+    let has_more = rings.len() as i64 > limit;
+    rings.truncate(limit as usize);
+    Ok(Json(
+        json!({ "rings": rings, "has_more": has_more, "reply_window_minutes": REPLY_WINDOW_MINUTES }),
+    ))
+}
+
+/// Délai pendant lequel le résident peut répondre à un coup de sonnette.
+pub const REPLY_WINDOW_MINUTES: i32 = 15;
+
+#[derive(Deserialize)]
+pub struct ReplyBody {
+    /// `arriving` (J'arrive), `absent` (Je ne suis pas là) ou `message` (texte personnalisé).
+    kind: String,
+    #[serde(default)]
+    message: String,
+}
+
+/// Réponse au visiteur. Une nouvelle réponse remplace la précédente.
+pub async fn reply_ring(
+    State(st): State<AppState>,
+    Auth(user): Auth,
+    Path(id): Path<i64>,
+    Json(b): Json<ReplyBody>,
+) -> AppResult<Json<Value>> {
+    let message = match b.kind.as_str() {
+        "arriving" | "absent" => None,
+        "message" => {
+            let m = clean_text(&b.message, crate::api::public::MESSAGE_MAX);
+            if m.is_empty() {
+                return Err(AppError::bad("Écrivez un message avant de l'envoyer."));
+            }
+            Some(m)
+        }
+        _ => return Err(AppError::bad("Réponse inconnue.")),
+    };
+    let done: Option<i64> = sqlx::query_scalar(
+        "UPDATE rings r SET reply_kind = $3, reply_message = $4, replied_at = now()
+         FROM doorbells d
+         WHERE r.id = $1 AND d.id = r.doorbell_id AND d.user_id = $2 AND r.created_at >= d.linked_at
+           AND r.created_at > now() - make_interval(mins => $5)
+         RETURNING r.id",
+    )
+    .bind(id)
+    .bind(user.id)
+    .bind(&b.kind)
+    .bind(&message)
+    .bind(REPLY_WINDOW_MINUTES)
+    .fetch_optional(&st.db)
+    .await?;
+    if done.is_none() {
+        return Err(AppError::bad(
+            "Il est trop tard pour répondre à ce coup de sonnette.",
+        ));
+    }
+    Ok(Json(json!({ "ok": true })))
 }
 
 pub async fn leave_doorbell(

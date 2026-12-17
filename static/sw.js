@@ -23,6 +23,13 @@ self.addEventListener("push", (event) => {
     timestamp: data.at ? Date.parse(data.at) : Date.now(),
     data,
   };
+  // Android : réponse directe depuis la notification, sans ouvrir l'app.
+  if (isRing) {
+    options.actions = [
+      { action: "arriving", title: "J'arrive" },
+      { action: "absent", title: "Je ne suis pas là" },
+    ];
+  }
 
   event.waitUntil((async () => {
     await self.registration.showNotification(data.title || "On sonne à la porte", options);
@@ -35,6 +42,18 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const data = event.notification.data || {};
+  if (data.kind === "ring" && (event.action === "arriving" || event.action === "absent")) {
+    event.waitUntil((async () => {
+      const res = await fetch(`/api/me/rings/${data.id}/reply`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: event.action }),
+      }).catch(() => null);
+      if (!res || !res.ok) await self.clients.openWindow(`/app?ring=${data.id}`);
+    })());
+    return;
+  }
   const target = data.kind === "ring" ? `/app?ring=${data.id}` : "/app";
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

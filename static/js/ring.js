@@ -98,7 +98,7 @@
     DD.play("classique");
     DD.vibrate([60]);
     try {
-      await api("POST", `/api/public/b/${encodeURIComponent(slug)}/ring`, {
+      const res = await api("POST", `/api/public/b/${encodeURIComponent(slug)}/ring`, {
         doorbell_id: btn.dataset.id,
         message: input.value.trim(),
       });
@@ -110,6 +110,7 @@
       const hint = document.getElementById("solo-hint");
       if (hint) hint.textContent = "C'est sonné ! Patientez un instant.";
       toast(`C'est sonné chez ${doorbell.label}.`);
+      if (res.ring) watchRing(res.ring, doorbell.label);
       setTimeout(() => {
         btn.classList.remove("rung", "ringing-anim");
         btn.innerHTML = icons.bell;
@@ -122,6 +123,57 @@
       btn.classList.remove("ringing-anim");
       toast(err.message, true);
     }
+  }
+
+  // ---------- Réponse du résident (tant que la page reste ouverte) ----------
+
+  const statusEl = document.getElementById("status");
+  let watchTimer;
+
+  function showStatus(kind, html) {
+    statusEl.className = `reply-status ${kind}`;
+    statusEl.innerHTML = `${html}<button class="x" aria-label="Fermer">${icons.close}</button>`;
+    statusEl.querySelector(".x").addEventListener("click", hideStatus);
+    root.classList.add("has-status");
+  }
+
+  function hideStatus() {
+    clearTimeout(watchTimer);
+    statusEl.className = "hidden";
+    statusEl.innerHTML = "";
+    root.classList.remove("has-status");
+  }
+
+  function watchRing(token, label) {
+    clearTimeout(watchTimer);
+    const started = Date.now();
+    let seen = null;
+    showStatus("waiting", `<span class="pulse"></span><div class="grow"><b>En attente de réponse…</b><span>Sonné chez ${esc(label)}</span></div>`);
+
+    const tick = async () => {
+      if (Date.now() - started > 10 * 60000) return;
+      try {
+        const r = await api("GET", `/api/public/rings/${encodeURIComponent(token)}`);
+        if (r.replied_at && r.replied_at !== seen) {
+          seen = r.replied_at;
+          const name = esc(r.label);
+          if (r.kind === "arriving") {
+            showStatus("arriving", `<span class="ico">${icons.check}</span><div class="grow"><b>${name} arrive</b><span>Merci de patienter un instant.</span></div>`);
+          } else if (r.kind === "absent") {
+            showStatus("absent", `<span class="ico">${icons.close}</span><div class="grow"><b>${name} n'est pas là</b><span>Personne ne viendra ouvrir.</span></div>`);
+          } else {
+            showStatus("message", `<span class="ico">${icons.reply}</span><div class="grow"><span>${name} vous répond :</span><span class="msg">« ${esc(r.message)} »</span></div>`);
+          }
+          DD.play("douce");
+          DD.vibrate([200, 100, 200]);
+        } else if (!r.replied_at && Date.now() - started > 3 * 60000 && !seen) {
+          showStatus("waiting", `<div class="grow"><b>Pas encore de réponse</b><span>Vous pouvez sonner à nouveau.</span></div>`);
+        }
+      } catch {}
+      // Suivi plus serré au début, puis plus espacé.
+      watchTimer = setTimeout(tick, Date.now() - started < 3 * 60000 ? 2500 : 6000);
+    };
+    watchTimer = setTimeout(tick, 2000);
   }
 
   async function load() {

@@ -173,6 +173,56 @@
   // ---------- Alerte « on sonne » ----------
 
   let ringingTimer;
+
+  const REPLY_TEXT = { arriving: "J'arrive", absent: "Je ne suis pas là" };
+
+  async function sendReply(id, kind, message = "") {
+    await api("POST", `/api/me/rings/${id}/reply`, { kind, message });
+    const r = S.rings.find((x) => x.id === id);
+    if (r) {
+      r.reply_kind = kind;
+      r.reply_message = kind === "message" ? message : null;
+      r.replied_at = new Date().toISOString();
+    }
+    toast(kind === "message" ? "Message envoyé au visiteur" : `« ${REPLY_TEXT[kind]} » envoyé au visiteur`);
+  }
+
+  // Réponse façon appel : raccrocher (je ne suis pas là), décrocher (j'arrive), ou message personnalisé.
+  function replyForm(onAccent = false) {
+    return `
+      <div class="reply-box ${onAccent ? "on-accent" : ""}">
+        <form class="input-wrap" novalidate>
+          <input class="input" name="reply" maxlength="80" autocomplete="off" enterkeyhint="send"
+                 placeholder="Message personnalisé…" aria-label="Message personnalisé au visiteur">
+          <button class="send" type="submit" aria-label="Envoyer le message" disabled>${icons.send}</button>
+        </form>
+        <div class="call-actions">
+          <button class="call-btn decline" type="button" data-kind="absent">
+            <span class="circle">${icons.close}</span><span>Je ne suis pas là</span>
+          </button>
+          <button class="call-btn accept" type="button" data-kind="arriving">
+            <span class="circle">${icons.check}</span><span>J'arrive</span>
+          </button>
+        </div>
+      </div>`;
+  }
+
+  function bindReplyForm(root, id, done) {
+    const form = root.querySelector(".reply-box form");
+    const input = form.elements.reply;
+    const send = form.querySelector(".send");
+    input.addEventListener("input", () => { send.disabled = !input.value.trim(); });
+    const submit = (btn, kind) => busy(btn, async () => {
+      const message = input.value.trim();
+      if (kind === "message" && !message) return;
+      await sendReply(id, kind, message);
+      done();
+    });
+    form.addEventListener("submit", (e) => { e.preventDefault(); submit(send, "message"); });
+    on(root, "[data-kind]", (btn) => submit(btn, btn.dataset.kind));
+    return input;
+  }
+
   function showRinging(p) {
     document.querySelector(".ringing")?.remove();
     clearTimeout(ringingTimer);
@@ -185,26 +235,44 @@
       ${p.message ? `<p class="msg">« ${esc(p.message)} »</p>` : ""}
       <p>${esc(p.building || "")}${p.unit ? " · " + esc(p.unit) : ""}</p>
       <p class="small">${p.at ? esc(fmtTime(p.at)) : ""}</p>
-      <button class="btn">J'arrive</button>`;
+      ${p.id ? replyForm(true) : ""}
+      <button class="link-plain" data-close-ringing>${p.id ? "Fermer sans répondre" : "Fermer"}</button>`;
     document.body.append(el);
-    const dismiss = () => { DD.stop(); el.remove(); };
-    el.querySelector("button").addEventListener("click", dismiss);
-    ringingTimer = setTimeout(dismiss, 60000);
+    const dismiss = () => {
+      DD.stop();
+      clearTimeout(ringingTimer);
+      el.remove();
+      if (S.me && route().name !== "reglages") render();
+    };
+    el.querySelectorAll("[data-close-ringing]").forEach((b) => b.addEventListener("click", dismiss));
+    if (p.id) {
+      const input = bindReplyForm(el, Number(p.id), dismiss);
+      // Dès que le résident écrit, on coupe la sonnerie et on garde l'alerte ouverte.
+      input.addEventListener("focus", () => { DD.stop(); clearTimeout(ringingTimer); });
+    }
+    ringingTimer = setTimeout(dismiss, 90000);
     DD.play(S.me?.user.sound || p.sound, 3);
     DD.vibrate([400, 150, 400, 150, 800]);
+  }
+
+  function replySheet(r) {
+    sheet(`
+      <div class="stack">
+        <h2>Répondre au visiteur</h2>
+        <p class="muted">${r.message ? `« ${esc(r.message)} » · ` : ""}${esc(fmtTime(r.created_at))}</p>
+        ${replyForm()}
+      </div>`, (el, close) => bindReplyForm(el, r.id, () => { close(); render(); }));
   }
 
   navigator.serviceWorker?.addEventListener("message", (e) => {
     const msg = e.data;
     if (msg?.type !== "dingdong") return;
     if (msg.payload?.kind === "ring" && document.visibilityState === "visible") showRinging(msg.payload);
-    if (S.me) loadRings().then(() => route().name === "accueil" && render());
+    if (S.me) loadRings().then(refreshRingViews);
   });
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && S.me) {
-      loadRings().then(() => route().name === "accueil" && render());
-    }
+    if (document.visibilityState === "visible" && S.me) loadRings().then(refreshRingViews);
   });
 
   // ---------- Données ----------
@@ -214,8 +282,23 @@
   }
   async function loadRings() {
     try {
-      S.rings = (await api("GET", "/api/me/rings")).rings;
+      const r = await api("GET", "/api/me/rings?limit=30");
+      S.rings = r.rings;
+      S.ringsMore = r.has_more;
+      S.replyWindow = r.reply_window_minutes;
     } catch {}
+  }
+
+  async function loadMoreRings() {
+    const last = S.rings[S.rings.length - 1];
+    const r = await api("GET", `/api/me/rings?limit=30&before=${last.id}`);
+    S.rings = S.rings.concat(r.rings);
+    S.ringsMore = r.has_more;
+  }
+
+  function refreshRingViews() {
+    if (document.querySelector(".ringing, .sheet-backdrop")) return;
+    if (["accueil", "historique"].includes(route().name)) render();
   }
 
   function logoutLocal() {
@@ -239,6 +322,7 @@
       `<button data-tab="${name}" class="${active === name ? "on" : ""}" aria-label="${label}">${icon}<span>${label}</span></button>`;
     return `<nav class="tabbar">
       ${tab("accueil", "Accueil", icons.bellLine)}
+      ${tab("historique", "Historique", icons.clock)}
       ${S.me.user.is_manager ? tab("immeubles", "Immeubles", icons.building) : ""}
       ${tab("reglages", "Réglages", icons.gear)}
     </nav>`;
@@ -254,6 +338,7 @@
     const r = route();
     if (r.name === "immeubles" && S.me.user.is_manager) return r.id ? renderBuilding(r.id) : renderBuildings();
     if (r.name === "reglages") return renderSettings();
+    if (r.name === "historique") return renderHistory();
     return renderHome();
   }
 
@@ -465,14 +550,8 @@
         </section>
 
         <section class="section">
-          <div class="section-head"><h2>Derniers coups de sonnette</h2></div>
-          ${S.rings.length ? `<div class="list">${S.rings.map((r) => `
-            <div class="item">
-              <div class="grow">
-                <div class="item-title">${r.message ? `« ${esc(r.message)} »` : "Quelqu'un a sonné"}</div>
-                <div class="item-sub">${esc(fmtTime(r.created_at))}${many ? " · " + esc(r.building_name) : ""}</div>
-              </div>
-            </div>`).join("")}</div>`
+          <div class="section-head"><h2>Derniers coups de sonnette</h2>${S.rings.length ? `<button class="link" data-history>Tout voir</button>` : ""}</div>
+          ${S.rings.length ? `<div class="list">${S.rings.slice(0, 3).map((r) => ringItem(r, many, true)).join("")}</div>`
           : `<div class="card empty small">Personne n'a encore sonné.</div>`}
         </section>
       </main>
@@ -483,6 +562,83 @@
     on(app, "[data-enable]", (btn) => busy(btn, async () => { await enablePush(); render(); toast("Notifications activées"); }));
     on(app, "[data-test]", testPush);
     on(app, "[data-doorbell]", (el) => myDoorbellSheet(doorbells.find((d) => d.id === el.dataset.doorbell)));
+    on(app, "[data-history]", () => go("#/historique"));
+    bindRingItems();
+  }
+
+  // ---------- Historique ----------
+
+  const canReply = (r) =>
+    !r.replied_at && Date.now() - new Date(r.created_at) < (S.replyWindow || 15) * 60000;
+
+  function replyLine(r) {
+    if (!r.replied_at) return "";
+    const text = r.reply_kind === "message" ? `« ${esc(r.reply_message)} »` : REPLY_TEXT[r.reply_kind];
+    return `<div class="reply-line ${r.reply_kind}">${icons.reply}<span>Vous : ${text}</span></div>`;
+  }
+
+  /** Une ligne d'historique. `relative` : « Il y a 5 min » ; sinon l'heure seule (vue par jour). */
+  function ringItem(r, many, relative) {
+    const when = relative ? fmtTime(r.created_at)
+      : new Date(r.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    const where = many ? `${r.building_name}${r.unit ? " · " + r.unit : ""}` : "";
+    return `
+      <div class="item ring-item">
+        ${relative ? "" : `<span class="ring-time">${esc(when)}</span>`}
+        <div class="grow">
+          <div class="item-title">${r.message ? `« ${esc(r.message)} »` : "Quelqu'un a sonné"}</div>
+          ${relative || where ? `<div class="item-sub">${relative ? esc(when) : ""}${relative && where ? " · " : ""}${esc(where)}</div>` : ""}
+          ${replyLine(r)}
+        </div>
+        ${canReply(r) ? `<button class="btn small ghost" data-reply="${r.id}">Répondre</button>` : ""}
+      </div>`;
+  }
+
+  function bindRingItems() {
+    on(app, "[data-reply]", (b) => replySheet(S.rings.find((x) => x.id === Number(b.dataset.reply))));
+  }
+
+  function dayLabel(iso) {
+    const d = new Date(iso);
+    const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((day(new Date()) - day(d)) / 86400000);
+    if (diff === 0) return "Aujourd'hui";
+    if (diff === 1) return "Hier";
+    const label = d.toLocaleDateString("fr-FR", {
+      weekday: "long", day: "numeric", month: "long",
+      year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+    });
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  }
+
+  function renderHistory() {
+    const many = S.me.doorbells.length > 1;
+    const groups = [];
+    for (const r of S.rings) {
+      const label = dayLabel(r.created_at);
+      if (!groups.length || groups[groups.length - 1].label !== label) groups.push({ label, items: [] });
+      groups[groups.length - 1].items.push(r);
+    }
+    app.innerHTML = `
+      <main class="page">
+        <div class="topbar"><h1>Historique</h1></div>
+        ${groups.length ? groups.map((g) => `
+          <section class="day">
+            <h2 class="day-label">${esc(g.label)} <span class="muted">· ${g.items.length}</span></h2>
+            <div class="list">${g.items.map((r) => ringItem(r, many, false)).join("")}</div>
+          </section>`).join("")
+        : `<div class="card empty">Personne n'a encore sonné.<br><span class="small">Chaque coup de sonnette apparaîtra ici, avec son message, sa date et son heure.</span></div>`}
+        ${S.ringsMore ? `<button class="btn block ghost section" data-more>Afficher plus</button>` : ""}
+      </main>
+      ${tabbar("historique")}`;
+    bindTabbar();
+    bindRingItems();
+    on(app, "[data-more]", (btn) => busy(btn, async () => {
+      const y = window.scrollY;
+      await loadMoreRings();
+      renderHistory();
+      window.scrollTo(0, y);
+    }));
   }
 
   function myDoorbellSheet(d) {
@@ -979,8 +1135,10 @@
     // Ouverture depuis une notification : rejouer l'alerte si elle est récente.
     if (ringId) {
       const r = S.rings.find((x) => String(x.id) === ringId);
-      if (r && Date.now() - new Date(r.created_at) < 3 * 60000) {
-        showRinging({ message: r.message, building: r.building_name, at: r.created_at });
+      if (r && !r.replied_at && Date.now() - new Date(r.created_at) < 3 * 60000) {
+        showRinging({ id: r.id, message: r.message, building: r.building_name, unit: r.unit, at: r.created_at });
+      } else if (r && canReply(r)) {
+        replySheet(r);
       }
     }
   }

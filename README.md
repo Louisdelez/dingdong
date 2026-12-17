@@ -5,7 +5,7 @@
 DingDong remplace la sonnette d'une maison ou d'un immeuble par un simple QR code. Le visiteur (livreur, ami, technicien…) scanne l'affiche collée sur la porte, choisit la personne et appuie sur la sonnette. Le résident reçoit aussitôt une notification sur son téléphone, avec un message facultatif du visiteur (« C'est le livreur »).
 
 - **Visiteur** : aucune application ni compte. Un scan, un bouton, c'est sonné.
-- **Résident** : une application web (PWA) installée sur Android ou iPhone, avec notifications.
+- **Résident** : une application web (PWA) installée sur Android ou iPhone, avec notifications. Il répond au visiteur comme à un appel : **J'arrive**, **Je ne suis pas là** ou un message personnalisé (« J'arrive dans 5 minutes », « Laissez le colis devant la porte »). Le visiteur voit la réponse en direct tant que sa page reste ouverte.
 - **Gestionnaire** (propriétaire, régie, conciergerie) : crée le bâtiment, imprime l'affiche A4 et invite les résidents par lien ou par code.
 
 Fonctionne pour une **maison** (une seule sonnette) comme pour un **immeuble** (une sonnette par logement, avec recherche par nom quand la liste est longue).
@@ -21,7 +21,8 @@ Affiche A4 (QR)  ──scan──▶  /b/<bâtiment>  ──« Sonner »──�
 2. Chaque sonnette reçoit une invitation (lien `…/join/CODE` ou code `XXXX-XXXX`, valable 30 jours).
 3. Le résident ouvre le lien, crée son compte (ou se connecte) : la sonnette s'active à son nom.
 4. Il installe l'app et autorise les notifications.
-5. Le gestionnaire imprime l'affiche (bouton **Affiche QR**), la plastifie et la colle sur la porte.
+5. Quand on sonne, le résident répond depuis l'alerte plein écran (ou directement depuis la notification sur Android). Tout est conservé dans l'onglet **Historique**, classé par jour et par heure.
+6. Le gestionnaire imprime l'affiche (bouton **Affiche QR**), la plastifie et la colle sur la porte.
 
 Pour une maison, choisir **Maison** à la création : la sonnette est directement reliée au compte du gestionnaire.
 
@@ -84,7 +85,9 @@ Changer `PUBLIC_URL` après impression rend les affiches existantes obsolètes :
 - **iPhone** : les notifications web fonctionnent avec iOS 16.4 ou plus, et uniquement depuis l'app ajoutée à l'écran d'accueil (Safari → Partager → Sur l'écran d'accueil). L'app guide le résident.
 - **Sonnerie personnalisée** : la sonnerie choisie retentit quand l'app est ouverte (alerte plein écran). Téléphone verrouillé, les navigateurs imposent le son de notification du système ; Android ajoute une vibration « ding-dong ».
 - **Anti-abus** : une sonnerie toutes les 5 secondes par sonnette, 15 par visiteur toutes les 5 minutes. Messages limités à 80 caractères.
-- **Vie privée** : la page visiteur n'affiche que les sonnettes actives. L'historique des sonneries est effacé après 30 jours, et un résident ne voit que les sonneries reçues depuis son arrivée.
+- **Réponse au visiteur** : possible pendant 15 minutes après le coup de sonnette. La page visiteur interroge le serveur toutes les quelques secondes pendant 10 minutes, avec un jeton aléatoire propre à ce coup de sonnette.
+- **Historique** : tous les coups de sonnette sont conservés, avec le message du visiteur et la réponse donnée. Un résident ne voit que ceux reçus depuis son arrivée dans le logement.
+- **Vie privée** : la page visiteur n'affiche que les sonnettes actives.
 
 ## API
 
@@ -92,7 +95,8 @@ Changer `PUBLIC_URL` après impression rend les affiches existantes obsolètes :
 | --- | --- | --- |
 | `POST` | `/api/auth/signup`, `/api/auth/login`, `/api/auth/logout` | public |
 | `GET` `PATCH` `DELETE` | `/api/me` | connecté |
-| `GET` | `/api/me/rings` | connecté |
+| `GET` | `/api/me/rings?before=&limit=` | connecté |
+| `POST` | `/api/me/rings/{id}/reply` (`arriving`, `absent`, `message`) | résident |
 | `POST` | `/api/me/doorbells/{id}/leave` | résident |
 | `POST` | `/api/push/subscribe`, `/api/push/unsubscribe`, `/api/push/test` | connecté |
 | `GET` / `POST` | `/api/invites/{code}`, `/api/invites/{code}/accept` | public / connecté |
@@ -103,6 +107,7 @@ Changer `PUBLIC_URL` après impression rend les affiches existantes obsolètes :
 | `PATCH` `DELETE` | `/api/doorbells/{id}` | propriétaire |
 | `POST` | `/api/doorbells/{id}/invite`, `/unlink`, `/claim` | propriétaire |
 | `GET` / `POST` | `/api/public/b/{slug}`, `/api/public/b/{slug}/ring` | public |
+| `GET` | `/api/public/rings/{jeton}` (réponse du résident) | public |
 
 ## Licence
 

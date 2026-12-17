@@ -104,19 +104,16 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Ménage horaire : sessions expirées et historique de plus de 30 jours.
+/// Ménage horaire : sessions expirées. L'historique des sonneries est conservé.
 fn spawn_cleanup(db: PgPool) {
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(3600));
         loop {
             tick.tick().await;
-            let r1 = sqlx::query("DELETE FROM sessions WHERE expires_at < now()")
+            let result = sqlx::query("DELETE FROM sessions WHERE expires_at < now()")
                 .execute(&db)
                 .await;
-            let r2 = sqlx::query("DELETE FROM rings WHERE created_at < now() - interval '30 days'")
-                .execute(&db)
-                .await;
-            if let Err(e) = r1.and(r2) {
+            if let Err(e) = result {
                 tracing::warn!("ménage : {e}");
             }
         }

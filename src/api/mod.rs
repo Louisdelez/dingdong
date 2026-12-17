@@ -7,7 +7,7 @@ use crate::AppState;
 
 mod account;
 mod manager;
-mod public;
+pub mod public;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -22,6 +22,7 @@ pub fn router() -> Router<AppState> {
                 .delete(account::delete_me),
         )
         .route("/me/rings", get(account::rings))
+        .route("/me/rings/{id}/reply", post(account::reply_ring))
         .route("/me/doorbells/{id}/leave", post(account::leave_doorbell))
         // Notifications
         .route("/push/subscribe", post(account::subscribe))
@@ -48,4 +49,5 @@ pub fn router() -> Router<AppState> {
         // Visiteurs
         .route("/public/b/{slug}", get(public::building))
         .route("/public/b/{slug}/ring", post(public::ring))
+        .route("/public/rings/{token}", get(public::ring_status))
 }

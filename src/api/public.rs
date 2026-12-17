@@ -6,6 +6,7 @@ use axum::{
     Json,
     extract::{Path, State},
 };
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -87,12 +88,13 @@ pub async fn ring(
 
     let message = clean_text(&b.message, MESSAGE_MAX);
     let message = (!message.is_empty()).then_some(message);
-    let (ring_id, created_at): (i64, chrono::DateTime<chrono::Utc>) =
-        sqlx::query_as("INSERT INTO rings (doorbell_id, message) VALUES ($1, $2) RETURNING id, created_at")
-            .bind(b.doorbell_id)
-            .bind(&message)
-            .fetch_one(&st.db)
-            .await?;
+    let (ring_id, created_at, token): (i64, DateTime<Utc>, Uuid) = sqlx::query_as(
+        "INSERT INTO rings (doorbell_id, message) VALUES ($1, $2) RETURNING id, created_at, visitor_token",
+    )
+    .bind(b.doorbell_id)
+    .bind(&message)
+    .fetch_one(&st.db)
+    .await?;
     let sound: String = sqlx::query_scalar("SELECT sound FROM users WHERE id = $1")
         .bind(user_id)
         .fetch_one(&st.db)
@@ -121,5 +123,39 @@ pub async fn ring(
     // Une sonnerie de plus de 2 minutes ne sert plus à rien : TTL court.
     let delivered = push::notify_user(&st.db, &st.pusher, user_id, &payload, 120).await?;
     tracing::info!(ring = ring_id, delivered, "coup de sonnette");
-    Ok(Json(json!({ "ok": true })))
+    // Le jeton permet au visiteur (sans compte) de suivre la réponse du résident.
+    Ok(Json(json!({ "ok": true, "ring": token })))
+}
+
+#[derive(sqlx::FromRow)]
+struct RingStatus {
+    label: String,
+    reply_kind: Option<String>,
+    reply_message: Option<String>,
+    replied_at: Option<DateTime<Utc>>,
+}
+
+/// Réponse du résident, consultée par la page visiteur restée ouverte.
+pub async fn ring_status(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    Path(token): Path<Uuid>,
+) -> AppResult<Json<Value>> {
+    st.limiter
+        .check(format!("status:{ip}"), 400, Duration::from_secs(300))?;
+    let s: RingStatus = sqlx::query_as(
+        "SELECT d.label, r.reply_kind, r.reply_message, r.replied_at
+         FROM rings r JOIN doorbells d ON d.id = r.doorbell_id
+         WHERE r.visitor_token = $1 AND r.created_at > now() - interval '30 minutes'",
+    )
+    .bind(token)
+    .fetch_optional(&st.db)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    Ok(Json(json!({
+        "label": s.label,
+        "kind": s.reply_kind,
+        "message": s.reply_message,
+        "replied_at": s.replied_at,
+    })))
 }

@@ -5,6 +5,8 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 use anyhow::Context;
 use axum::{
     Router,
+    extract::State,
+    http::StatusCode,
     http::{HeaderValue, header},
     response::Redirect,
     routing::{get, get_service},
@@ -35,6 +37,14 @@ pub struct AppState {
 const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
                    img-src 'self' data: blob:; connect-src 'self'; media-src 'self' data: blob:; \
                    object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+
+/// `GET /healthz` : 200 « ok » si PostgreSQL répond, sinon 503.
+async fn healthz(State(state): State<AppState>) -> (StatusCode, &'static str) {
+    match sqlx::query("SELECT 1").execute(&state.db).await {
+        Ok(_) => (StatusCode::OK, "ok"),
+        Err(_) => (StatusCode::SERVICE_UNAVAILABLE, "base indisponible"),
+    }
+}
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -69,14 +79,16 @@ async fn main() -> anyhow::Result<()> {
     let page = |file: &str| get_service(ServeFile::new(dir.join(file)));
     let app = Router::new()
         .nest("/api", api::router())
-        // Site vitrine : choix du profil (locataire, propriétaire, gérant)
+        // Santé (surveillance) : l'app répond et la base aussi
+        .route("/healthz", get(healthz))
+        // Site vitrine : deux choix (Résident, Gestionnaire)
         .route("/", page("home.html"))
-        // App locataire (PWA) : /app/
+        // App DingDong, résident (PWA) : /app/
         .route("/app", get(|| async { Redirect::permanent("/app/") }))
         .route("/app/", page("app.html"))
         .route("/app/telecharger", page("install-app.html"))
         .route("/join/{code}", page("app.html"))
-        // App admin (PWA distincte) : /admin/
+        // DingDong Admin, gestion (PWA distincte) : /admin/
         .route("/admin", get(|| async { Redirect::permanent("/admin/") }))
         .route("/admin/", page("admin.html"))
         .route("/admin/telecharger", page("install-admin.html"))

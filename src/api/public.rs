@@ -100,19 +100,23 @@ pub async fn ring(
         .fetch_one(&st.db)
         .await?;
 
-    let place = if unit.is_empty() {
-        building_name.clone()
+    // Notification courte : le résident sait où il habite. Le lieu n'est ajouté que s'il a
+    // des sonnettes dans plusieurs bâtiments (il doit savoir laquelle sonne).
+    let buildings: i64 =
+        sqlx::query_scalar("SELECT count(DISTINCT building_id) FROM doorbells WHERE user_id = $1")
+            .bind(user_id)
+            .fetch_one(&st.db)
+            .await?;
+    let title = if buildings > 1 {
+        format!("On sonne · {building_name}")
     } else {
-        format!("{building_name} · {unit}")
+        "On sonne à la porte".to_string()
     };
     let payload = json!({
         "kind": "ring",
         "id": ring_id,
-        "title": "On sonne à la porte",
-        "body": match &message {
-            Some(m) => format!("« {m} »\n{place}"),
-            None => format!("Quelqu'un vous attend en bas.\n{place}"),
-        },
+        "title": title,
+        "body": message.as_ref().map(|m| format!("« {m} »")).unwrap_or_default(),
         "message": message,
         "building": building_name,
         "label": label,

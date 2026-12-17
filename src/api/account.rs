@@ -499,7 +499,7 @@ pub async fn test_push(State(st): State<AppState>, Auth(user): Auth) -> AppResul
     let payload = json!({
         "kind": "test",
         "title": "Ding Dong !",
-        "body": "Les notifications fonctionnent. Vous serez prévenu dès qu'on sonne.",
+        "body": "Les notifications fonctionnent.",
         "sound": user.sound,
     });
     let delivered = push::notify_user(&st.db, &st.pusher, user.id, &payload, 60).await?;

@@ -128,6 +128,10 @@ Changer `PUBLIC_URL` après impression rend les affiches existantes obsolètes :
 | `GET` / `POST` | `/api/public/b/{slug}`, `/api/public/b/{slug}/ring` | public |
 | `GET` | `/api/public/rings/{jeton}` (réponse du résident) | public |
 
+## Crédits
+
+Logos Apple et Android : [Simple Icons](https://simpleicons.org) (CC0), fichiers dans `static/icons/brands/`. Apple et Android sont des marques de leurs propriétaires respectifs ; ils servent uniquement à indiquer les appareils compatibles.
+
 ## Licence
 
 [MIT](LICENSE)

@@ -8,12 +8,14 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import javax.net.ssl.HttpsURLConnection
 
 /** Erreur à montrer telle quelle ; `status` vaut 0 sans réseau. */
 class ApiException(message: String, val status: Int) : Exception(message)
 
 /** Accès au serveur DingDong. Chaque app garde sa propre session, sous forme de cookie. */
 class Api(context: Context, val server: String, private val cookie: String) {
+    private val app = context.applicationContext
     private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
 
     val signedIn get() = prefs.contains(cookie)
@@ -40,6 +42,7 @@ class Api(context: Context, val server: String, private val cookie: String) {
         type: String? = null,
     ): ByteArray = withContext(Dispatchers.IO) {
         val c = URL(server + path).openConnection() as HttpURLConnection
+        if (c is HttpsURLConnection) Tls.factory(app)?.let { c.sslSocketFactory = it }
         try {
             c.requestMethod = method
             c.connectTimeout = 10_000

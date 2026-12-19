@@ -35,10 +35,12 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         Push.onScreen = model::ringReceived
         model.refresh()
+        model.watch(true)
     }
 
     override fun onPause() {
         Push.onScreen = null
+        model.watch(false)
         super.onPause()
     }
 

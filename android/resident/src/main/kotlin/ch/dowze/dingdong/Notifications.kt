@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.net.Uri
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import ch.dowze.dingdong.core.ApiException
@@ -30,14 +31,14 @@ object Notifications {
 
     /** Android fige le son d'un canal à sa création : il en faut un par sonnerie, on ne garde que le bon. */
     fun channel(context: Context, sound: Sound): String {
-        val manager = context.getSystemService(NotificationManager::class.java)
         val id = PREFIX + sound.key
+        if (Build.VERSION.SDK_INT < 26) return id // avant Android 8 : son et vibration posés sur la notification
+        val manager = context.getSystemService(NotificationManager::class.java)
         manager.notificationChannels.filter { it.id.startsWith(PREFIX) && it.id != id }.forEach { manager.deleteNotificationChannel(it.id) }
         if (manager.getNotificationChannel(id) == null) {
-            val name = context.resources.getResourceEntryName(sound.file)
             val channel = NotificationChannel(id, "Coups de sonnette", NotificationManager.IMPORTANCE_HIGH)
             channel.setSound(
-                Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/$name"),
+                soundUri(context, sound),
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -51,14 +52,21 @@ object Notifications {
         return id
     }
 
+    private fun soundUri(context: Context, sound: Sound): Uri = Uri.parse(
+        "${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/${context.resources.getResourceEntryName(sound.file)}",
+    )
+
     fun show(context: Context, data: JSONObject) {
         val isRing = data.str("kind") == "ring"
         val id = if (isRing) data.getLong("id").toInt() else 0
         val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (isRing) open.putExtra(EXTRA_RING, data.toString())
-        val n = NotificationCompat.Builder(context, channel(context, Sound.of(data.str("sound"))))
+        val sound = Sound.of(data.str("sound"))
+        val n = NotificationCompat.Builder(context, channel(context, sound))
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFFF5B400.toInt())
+            .setSound(soundUri(context, sound))
+            .setVibrate(VIBRATION)
             .setContentTitle(data.str("title") ?: "On sonne à la porte")
             .setContentText(data.str("body"))
             .setCategory(if (isRing) NotificationCompat.CATEGORY_CALL else NotificationCompat.CATEGORY_STATUS)

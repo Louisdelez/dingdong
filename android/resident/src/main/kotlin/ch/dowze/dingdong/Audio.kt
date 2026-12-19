@@ -67,18 +67,22 @@ class Ringer(private val context: Context, private val scope: CoroutineScope, pr
     private fun play(block: suspend () -> Unit) {
         stop()
         job = scope.launch {
-            val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(VOICE).build()
-            audio.requestAudioFocus(focus)
+            val focus = if (Build.VERSION.SDK_INT >= 26) AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(VOICE).build() else null
+            if (focus != null) audio.requestAudioFocus(focus)
+            else @Suppress("DEPRECATION") audio.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             try {
                 block()
             } finally {
-                audio.abandonAudioFocusRequest(focus)
+                if (focus != null) audio.abandonAudioFocusRequest(focus) else @Suppress("DEPRECATION") audio.abandonAudioFocus(null)
             }
         }
     }
 
-    private fun vibrate() = context.getSystemService(Vibrator::class.java)
-        .vibrate(VibrationEffect.createWaveform(longArrayOf(0, 400, 150, 400, 150, 800), -1))
+    private fun vibrate() {
+        val v = context.getSystemService(Vibrator::class.java)
+        val pattern = longArrayOf(0, 400, 150, 400, 150, 800)
+        if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(pattern, -1)) else @Suppress("DEPRECATION") v.vibrate(pattern, -1)
+    }
 
     private suspend fun ring(sound: Sound) = playToEnd(RING, { p ->
         context.resources.openRawResourceFd(sound.file).use { p.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
@@ -157,7 +161,7 @@ class Recorder(context: Context) {
             recorder.setAudioChannels(1)
             recorder.setAudioSamplingRate(22_050)
             recorder.setAudioEncodingBitRate(24_000)
-            recorder.setOutputFile(file)
+            recorder.setOutputFile(file.path)
             recorder.prepare()
             recorder.start()
         } catch (e: Exception) {

@@ -13,6 +13,7 @@ import ch.dowze.dingdong.core.ApiException
 import ch.dowze.dingdong.core.Shell
 import ch.dowze.dingdong.core.Stage
 import ch.dowze.dingdong.core.User
+import ch.dowze.dingdong.core.ageMinutes
 import ch.dowze.dingdong.core.list
 import ch.dowze.dingdong.core.str
 import kotlinx.coroutines.Job
@@ -119,6 +120,32 @@ class ResidentModel(app: Application) : Shell(app, residentApi(app)) {
     }
 
     // ---------- On sonne ----------
+
+    private var watching: Job? = null
+    private var lastSeen = 0L
+
+    /**
+     * Sans notifications (téléphone trop ancien pour les services Google, borne de sonnette) :
+     * tant que l'app est à l'écran, elle demande au serveur toutes les 3 s si quelqu'un a sonné.
+     */
+    fun watch(on: Boolean) {
+        watching?.cancel()
+        watching = null
+        if (!on || push == PushState.On) return
+        watching = viewModelScope.launch {
+            while (true) {
+                if (stage == Stage.Ready) {
+                    runCatching { api.get("/api/me/rings?limit=1") }.getOrNull()?.optJSONArray("rings")?.optJSONObject(0)?.let { o ->
+                        val ring = Ring(o)
+                        val isNew = if (lastSeen == 0L) ring.at.ageMinutes() < 1 else ring.id > lastSeen && ring.at.ageMinutes() < 3
+                        if (isNew && ring.reply == null && ringing?.ring?.id != ring.id) ringReceived(o)
+                        lastSeen = maxOf(lastSeen, ring.id)
+                    }
+                }
+                delay(3_000)
+            }
+        }
+    }
 
     /** Notification reçue pendant que l'app est à l'écran. */
     fun ringReceived(data: JSONObject): Boolean {

@@ -9,12 +9,13 @@ plugins {
 android {
     namespace = "ch.dowze.dingdong.core"
     compileSdk = 35
-    defaultConfig { minSdk = 26 }
+    defaultConfig { minSdk = 23 }
     buildTypes { create("qa") { initWith(getByName("release")) } }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
 }
 
@@ -31,4 +32,5 @@ dependencies {
     api(libs.lifecycle.runtime)
     api(libs.coroutines.android)
     testImplementation(libs.junit)
+    coreLibraryDesugaring(libs.desugar)
 }

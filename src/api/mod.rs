@@ -24,6 +24,10 @@ pub fn router() -> Router<AppState> {
         )
         .route("/me/rings", get(account::rings))
         .route("/me/rings/{id}/reply", post(account::reply_ring))
+        .route(
+            "/me/rings/{id}/voice",
+            post(account::reply_voice).layer(DefaultBodyLimit::max(media::AUDIO_MAX)),
+        )
         .route("/me/rings/{id}/{kind}", get(account::ring_media))
         .route("/me/doorbells/{id}/leave", post(account::leave_doorbell))
         .route("/push/subscribe", post(account::subscribe))
@@ -41,6 +45,10 @@ pub fn router() -> Router<AppState> {
             post(public::ring).layer(DefaultBodyLimit::max(media::UPLOAD_MAX)),
         )
         .route("/public/rings/{token}", get(public::ring_status))
+        .route(
+            "/public/rings/{token}/voice",
+            get(public::reply_voice).delete(public::forget_voice),
+        )
 }
 
 fn admin_router() -> Router<AppState> {

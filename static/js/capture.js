@@ -188,5 +188,135 @@ const Capture = (() => {
     };
   }
 
-  return { photo, voice, voiceSupported, VOICE_SECONDS };
+  // ---------- Panneau d'enregistrement ----------
+
+  const HOLD_MS = 450;
+
+  /** Distingue l'appui bref (`tap`) de l'appui long (`hold`, facultatif, reçoit le point touché) sur un bouton. */
+  function bindHold(btn, { tap, hold }) {
+    let timer;
+    let held = false;
+    btn.addEventListener("pointerdown", (e) => {
+      held = false;
+      clearTimeout(timer);
+      if (!hold || e.button !== 0 || btn.disabled) return;
+      timer = setTimeout(() => { held = true; hold({ x: e.clientX, y: e.clientY }); }, HOLD_MS);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => btn.addEventListener(ev, () => clearTimeout(timer)));
+    // Appui long : ni menu contextuel, ni défilement de la page sous le doigt.
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    btn.addEventListener("touchmove", (e) => { if (held && e.cancelable) e.preventDefault(); }, { passive: false });
+    btn.addEventListener("click", () => {
+      if (held) held = false;
+      else tap();
+    });
+  }
+
+  let busy = false;
+  const talking = () => busy;
+
+  /**
+   * Message vocal de 15 s. `held` : point où le doigt est appuyé, le relâcher envoie. Sinon, ou si le doigt
+   * s'est levé pour autoriser le micro, des boutons Annuler et Envoyer prennent le relais.
+   * Renvoie `{ audio }`, `{ brief: true }` (appui trop court, si `allowBrief`) ou `{}` (annulé).
+   */
+  async function talk({ title, held = null, allowBrief = false }) {
+    if (busy) return {};
+    busy = true;
+    DD.stop(); // le micro ne doit pas enregistrer une lecture en cours
+    let down = !!held;
+    let panel;
+    const onUp = (e) => {
+      if (!down) return;
+      down = false;
+      if (e.type === "pointercancel") panel?.handsFree();
+      else panel?.release(e);
+    };
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    let recorder;
+    try {
+      const allowed = await (navigator.permissions?.query({ name: "microphone" })
+        .then((p) => p.state === "granted").catch(() => false) ?? false);
+      recorder = await voice();
+      let result = "brief";
+      if (!(held && !down && allowed && allowBrief)) {
+        DD.vibrate([40]);
+        panel = talkPanel(recorder, { title, allowBrief, held, handsFree: !down });
+        result = await panel.done;
+      }
+      if (result === "send") return { audio: await recorder.stop() };
+      await recorder.cancel();
+      return { brief: result === "brief" };
+    } catch (err) {
+      DD.toast(err.message, true);
+      return {};
+    } finally {
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      panel?.close();
+      busy = false;
+    }
+  }
+
+  function talkPanel(recorder, { title, allowBrief, held, handsFree: startHandsFree }) {
+    const max = VOICE_SECONDS;
+    const el = document.createElement("div");
+    el.className = "talk";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-label", "Message vocal");
+    el.innerHTML = `
+      <p class="talk-who">${DD.esc(title)}</p>
+      <div class="talk-mic" style="--talk-time:${max}s">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="55"/><circle class="left" cx="60" cy="60" r="55" pathLength="100"/></svg>
+        ${icons.mic}
+      </div>
+      <p class="talk-time" role="timer">${max} s</p>
+      <p class="talk-hint">Relâchez pour envoyer</p>
+      <div class="talk-actions">
+        <button class="btn" data-cancel>Annuler</button>
+        <button class="btn accent" data-send>${icons.send} Envoyer</button>
+      </div>`;
+    document.body.append(el);
+
+    let finish;
+    const done = new Promise((r) => { finish = r; });
+    const time = el.querySelector(".talk-time");
+    const timer = setInterval(() => {
+      const left = max - recorder.elapsed();
+      time.textContent = `${Math.max(0, Math.ceil(left))} s`;
+      if (left <= 0) finish("send");
+    }, 100);
+    const onHide = () => { if (document.hidden) finish("cancel"); };
+    document.addEventListener("visibilitychange", onHide);
+    el.querySelector("[data-cancel]").addEventListener("click", () => finish("cancel"));
+    el.querySelector("[data-send]").addEventListener("click", () => finish("send"));
+
+    let handsFree = false;
+    const panel = {
+      done,
+      handsFree() {
+        handsFree = true;
+        el.classList.add("hands-free");
+      },
+      release(e) {
+        if (handsFree) return;
+        // Annuler demande un vrai glissement : le bouton peut être apparu juste sous le doigt immobile.
+        const slid = Math.hypot(e.clientX - held.x, e.clientY - held.y) > 40;
+        if (slid && document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-cancel]")) finish("cancel");
+        else if (recorder.elapsed() > 0.7) finish("send");
+        else if (allowBrief) finish("brief"); // trop court pour un message
+        else panel.handsFree();
+      },
+      close() {
+        clearInterval(timer);
+        document.removeEventListener("visibilitychange", onHide);
+        el.remove();
+      },
+    };
+    if (startHandsFree) panel.handsFree();
+    return panel;
+  }
+
+  return { photo, talk, talking, bindHold, voiceSupported };
 })();

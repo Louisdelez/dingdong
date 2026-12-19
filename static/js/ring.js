@@ -177,130 +177,13 @@
 
   // ---------- Sonner (appui bref) ou parler (appui long) ----------
 
-  const HOLD_MS = 450;
+  const bindBell = (btn) => Capture.bindHold(btn, { tap: () => ring(btn), hold: canTalk ? (point) => talk(btn, point) : null });
 
-  function bindBell(btn) {
-    let timer;
-    let held = false;
-    btn.addEventListener("pointerdown", (e) => {
-      held = false;
-      clearTimeout(timer);
-      if (!canTalk || e.button !== 0 || btn.disabled) return;
-      timer = setTimeout(() => { held = true; talk(btn); }, HOLD_MS);
-    });
-    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => btn.addEventListener(ev, () => clearTimeout(timer)));
-    // Appui long : ni menu contextuel, ni défilement de la page sous le doigt.
-    btn.addEventListener("contextmenu", (e) => e.preventDefault());
-    btn.addEventListener("touchmove", (e) => { if (held && e.cancelable) e.preventDefault(); }, { passive: false });
-    btn.addEventListener("click", () => {
-      if (held) held = false;
-      else ring(btn);
-    });
-  }
-
-  let talking = false;
-
-  /**
-   * Message vocal de 15 s : on parle doigt appuyé, on relâche pour envoyer. Si le doigt s'est levé
-   * pour autoriser le micro, l'enregistrement continue et des boutons prennent le relais.
-   */
-  async function talk(btn) {
-    if (talking) return;
-    talking = true;
-    let down = true;
-    let panel;
-    const onUp = (e) => {
-      down = false;
-      if (e.type === "pointercancel") panel?.handsFree();
-      else panel?.release(e);
-    };
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-
-    let result = "cancel";
-    let recorder;
-    let audio;
-    try {
-      const allowed = navigator.permissions?.query({ name: "microphone" })
-        .then((p) => p.state === "granted").catch(() => false) ?? false;
-      const alreadyAllowed = await allowed;
-      recorder = await Capture.voice();
-      if (!down && alreadyAllowed) {
-        result = "ring"; // simple appui un peu long
-      } else {
-        DD.vibrate([40]);
-        panel = talkPanel(btn, recorder, !down);
-        result = await panel.done;
-      }
-      if (result === "send") audio = await recorder.stop();
-      else await recorder.cancel();
-    } catch (err) {
-      result = "cancel";
-      toast(err.message, true);
-    } finally {
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-      panel?.close();
-      talking = false;
-    }
-    if (audio) attached.audio = audio;
-    if (result !== "cancel") ring(btn);
-  }
-
-  function talkPanel(btn, recorder, startHandsFree) {
-    const max = Capture.VOICE_SECONDS;
+  async function talk(btn, point) {
     const name = data.doorbells.find((d) => d.id === btn.dataset.id)?.label || "";
-    const el = document.createElement("div");
-    el.className = "talk";
-    el.setAttribute("role", "dialog");
-    el.setAttribute("aria-label", "Message vocal");
-    el.innerHTML = `
-      <p class="talk-who">Message vocal pour ${esc(name)}</p>
-      <div class="talk-mic" style="--talk-time:${max}s">
-        <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="55"/><circle class="left" cx="60" cy="60" r="55" pathLength="100"/></svg>
-        ${icons.mic}
-      </div>
-      <p class="talk-time" role="timer">${max} s</p>
-      <p class="talk-hint">Relâchez pour envoyer</p>
-      <div class="talk-actions">
-        <button class="btn" data-cancel>Annuler</button>
-        <button class="btn accent" data-send>${icons.send} Envoyer</button>
-      </div>`;
-    document.body.append(el);
-
-    let finish;
-    const done = new Promise((r) => { finish = r; });
-    const time = el.querySelector(".talk-time");
-    const timer = setInterval(() => {
-      const left = max - recorder.elapsed();
-      time.textContent = `${Math.max(0, Math.ceil(left))} s`;
-      if (left <= 0) finish("send");
-    }, 100);
-    const onHide = () => { if (document.hidden) finish("cancel"); };
-    document.addEventListener("visibilitychange", onHide);
-    el.querySelector("[data-cancel]").addEventListener("click", () => finish("cancel"));
-    el.querySelector("[data-send]").addEventListener("click", () => finish("send"));
-
-    let handsFree = false;
-    const panel = {
-      done,
-      handsFree() {
-        handsFree = true;
-        el.classList.add("hands-free");
-      },
-      release(e) {
-        if (handsFree) return;
-        if (document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-cancel]")) finish("cancel");
-        else finish(recorder.elapsed() < 0.7 ? "ring" : "send"); // trop court pour un message
-      },
-      close() {
-        clearInterval(timer);
-        document.removeEventListener("visibilitychange", onHide);
-        el.remove();
-      },
-    };
-    if (startHandsFree) panel.handsFree();
-    return panel;
+    const { audio, brief } = await Capture.talk({ title: `Message vocal pour ${name}`, held: point, allowBrief: true });
+    if (audio) attached.audio = audio;
+    if (audio || brief) ring(btn);
   }
 
   async function ring(btn) {
@@ -360,6 +243,7 @@
 
   function hideStatus() {
     clearTimeout(watchTimer);
+    DD.stop();
     statusEl.className = "hidden";
     statusEl.innerHTML = "";
     root.classList.remove("has-status");
@@ -372,20 +256,31 @@
     showStatus("waiting", `<span class="pulse"></span><div class="grow"><b>En attente de réponse…</b><span>Sonné chez ${esc(label)}</span></div>`);
 
     const tick = async () => {
-      if (Date.now() - started > 10 * 60000) return;
+      if (Date.now() - started > 15 * 60000) return;
+      // Le visiteur enregistre un message : sa réponse attendra qu'il ait fini.
+      if (Capture.talking()) { watchTimer = setTimeout(tick, 500); return; }
       try {
         const r = await api("GET", `/api/public/rings/${encodeURIComponent(token)}`);
-        if (r.replied_at && r.replied_at !== seen) {
+        if (r.replied_at && r.replied_at !== seen && !Capture.talking()) {
           seen = r.replied_at;
           const name = esc(r.label);
           if (r.kind === "arriving") {
             showStatus("arriving", `<span class="ico">${icons.check}</span><div class="grow"><b>${name} arrive</b><span>Merci de patienter un instant.</span></div>`);
           } else if (r.kind === "absent") {
             showStatus("absent", `<span class="ico">${icons.close}</span><div class="grow"><b>${name} n'est pas là</b><span>Personne ne viendra ouvrir.</span></div>`);
+          } else if (r.kind === "voice") {
+            // Reçue, la réponse n'existe plus que dans cette page : le serveur l'oublie.
+            const url = `/api/public/rings/${encodeURIComponent(token)}/voice`;
+            showStatus("message", `<div class="grow"><span>${name} vous répond :</span>${DD.voiceButton(url)}</div>`);
+            DD.play("douce");
+            DD.listen(statusEl.querySelector("[data-voice]"), {
+              delay: DD.sounds.douce.duration,
+              onload: () => api("DELETE", url).catch(() => {}),
+            });
           } else {
             showStatus("message", `<span class="ico">${icons.reply}</span><div class="grow"><span>${name} vous répond :</span><span class="msg">« ${esc(r.message)} »</span></div>`);
           }
-          DD.play("douce");
+          if (r.kind !== "voice") DD.play("douce");
           DD.vibrate([200, 100, 200]);
         } else if (!r.replied_at && Date.now() - started > 3 * 60000 && !seen) {
           showStatus("waiting", `<div class="grow"><b>Pas encore de réponse</b><span>Vous pouvez sonner à nouveau.</span></div>`);

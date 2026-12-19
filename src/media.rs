@@ -60,13 +60,14 @@ pub fn audio(data: Vec<u8>) -> AppResult<Media> {
     })
 }
 
-/// Réponse HTTP : gardée une heure par le téléphone du résident, jamais par un intermédiaire.
-pub fn response(mime: String, data: Vec<u8>) -> Response {
+/// Photo ou message vocal reçu : le téléphone du résident peut les garder une heure.
+pub const CACHE_PRIVATE: &str = "private, max-age=3600";
+/// Réponse vocale au visiteur : aucune trace, pas même dans le cache de son navigateur.
+pub const CACHE_NEVER: &str = "no-store";
+
+pub fn response(mime: &str, cache: &'static str, data: Vec<u8>) -> Response {
     (
-        [
-            (header::CONTENT_TYPE, mime),
-            (header::CACHE_CONTROL, "private, max-age=3600".to_string()),
-        ],
+        [(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, cache)],
         data,
     )
         .into_response()

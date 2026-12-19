@@ -120,6 +120,14 @@
     toast(kind === "message" ? "Message envoyé au visiteur" : `« ${REPLY_TEXT[kind]} » envoyé au visiteur`);
   }
 
+  /** Réponse vocale : lue sur la page du visiteur si elle est restée ouverte, jamais conservée. */
+  async function sendVoice(id, audio) {
+    await api("POST", `/api/me/rings/${id}/voice`, audio);
+    const r = S.rings.find((x) => x.id === id);
+    if (r) Object.assign(r, { reply_kind: "voice", reply_message: null, replied_at: new Date().toISOString() });
+    toast("Message vocal envoyé au visiteur");
+  }
+
   // Réponse façon appel : raccrocher (je ne suis pas là), décrocher (j'arrive), ou message personnalisé.
   function replyForm(onAccent = false) {
     return `
@@ -133,6 +141,9 @@
           <button class="call-btn decline" type="button" data-kind="absent">
             <span class="circle">${icons.close}</span><span>Je ne suis pas là</span>
           </button>
+          ${Capture.voiceSupported() ? `<button class="call-btn speak" type="button" data-speak>
+            <span class="circle">${icons.mic}</span><span>Message vocal</span>
+          </button>` : ""}
           <button class="call-btn accept" type="button" data-kind="arriving">
             <span class="circle">${icons.check}</span><span>J'arrive</span>
           </button>
@@ -140,7 +151,8 @@
       </div>`;
   }
 
-  function bindReplyForm(root, id, done) {
+  /** `onbusy` : le résident compose sa réponse, l'alerte ne doit plus se fermer seule. */
+  function bindReplyForm(root, id, done, onbusy) {
     const form = root.querySelector(".reply-box form");
     const input = form.elements.reply;
     const send = form.querySelector(".send");
@@ -153,7 +165,22 @@
     });
     form.addEventListener("submit", (e) => { e.preventDefault(); submit(send, "message"); });
     on(root, "[data-kind]", (btn) => submit(btn, btn.dataset.kind));
-    return input;
+    input.addEventListener("focus", () => onbusy?.());
+
+    const speak = root.querySelector("[data-speak]");
+    let unsent = null; // enregistré mais pas parti (réseau coupé) : un appui le renvoie
+    const answer = async (held) => {
+      onbusy?.();
+      unsent ||= (await Capture.talk({ title: "Votre réponse", held })).audio;
+      if (!unsent) return;
+      await busy(speak, async () => {
+        await sendVoice(id, unsent);
+        unsent = null;
+        done();
+      });
+      if (unsent) speak.lastElementChild.textContent = "Renvoyer";
+    };
+    if (speak) Capture.bindHold(speak, { tap: () => answer(), hold: (point) => answer(point) });
   }
 
   // ---------- Photo et message vocal du visiteur ----------
@@ -164,50 +191,11 @@
     if (!r.id || !(r.photo || r.audio)) return "";
     return `<div class="ring-media">
       ${r.photo ? `<button class="ring-photo" type="button" data-photo="${mediaUrl(r.id, "photo")}" aria-label="Agrandir la photo"><img src="${mediaUrl(r.id, "photo")}" alt="Photo du visiteur" loading="lazy"></button>` : ""}
-      ${r.audio ? `<button class="voice" type="button" data-voice="${mediaUrl(r.id, "audio")}" aria-label="Écouter le message vocal">
-        <span class="voice-ico">${icons.play}</span><span class="voice-bar"><i></i></span><span class="voice-label">Écouter</span></button>` : ""}
+      ${r.audio ? DD.voiceButton(mediaUrl(r.id, "audio")) : ""}
     </div>`;
   }
 
-  function listen(btn, delay = 0) {
-    const ico = btn.querySelector(".voice-ico");
-    const bar = btn.querySelector(".voice-bar i");
-    const label = btn.querySelector(".voice-label");
-    DD.playVoice(btn.dataset.voice, {
-      delay,
-      onwait() {
-        btn.classList.add("waiting");
-        label.textContent = "Touchez pour écouter";
-      },
-      onstart(duration) {
-        btn.classList.remove("waiting");
-        btn.classList.add("playing");
-        btn.dataset.since = String(performance.now());
-        ico.innerHTML = icons.stop;
-        label.textContent = `${Math.max(1, Math.round(duration))} s`;
-        bar.style.transition = `width ${duration}s linear`;
-        bar.style.width = "100%";
-      },
-      onend() {
-        btn.classList.remove("playing", "waiting");
-        ico.innerHTML = icons.play;
-        label.textContent = "Écouter";
-        bar.style.transition = "none";
-        bar.style.width = "0";
-      },
-    });
-  }
-
   document.addEventListener("click", (e) => {
-    const voice = e.target.closest("[data-voice]");
-    if (voice) {
-      // Ce toucher vient peut-être de lancer la lecture qui attendait un geste.
-      const justStarted = performance.now() - Number(voice.dataset.since || -1e9) < 600;
-      if (voice.classList.contains("waiting") || (voice.classList.contains("playing") && justStarted)) return;
-      if (voice.classList.contains("playing")) DD.stop();
-      else listen(voice);
-      return;
-    }
     const photo = e.target.closest("[data-photo]");
     if (photo) {
       const view = document.createElement("button");
@@ -222,6 +210,8 @@
 
   /** Alerte plein écran. `opened` : ouverte depuis la notification, le message vocal part aussitôt. */
   function showRinging(p, opened = false) {
+    // Un message vocal s'enregistre : l'alerte attend, pour ne pas sonner dans le micro.
+    if (Capture.talking()) return setTimeout(() => showRinging(p, opened), 500);
     const age = p.at ? Date.now() - new Date(p.at) : 0;
     const replyable = p.id && !p.replied_at && age < (S.replyWindow || 15) * 60000;
     document.querySelector(".ringing")?.remove();
@@ -247,18 +237,17 @@
     };
     el.querySelectorAll("[data-close-ringing]").forEach((b) => b.addEventListener("click", dismiss));
     if (replyable) {
-      const input = bindReplyForm(el, Number(p.id), dismiss);
-      // Dès que le résident écrit, on coupe la sonnerie et on garde l'alerte ouverte.
-      input.addEventListener("focus", () => { if (!p.audio) DD.stop(); clearTimeout(ringingTimer); });
+      // Dès que le résident répond, on coupe la sonnerie et on garde l'alerte ouverte.
+      bindReplyForm(el, Number(p.id), dismiss, () => { if (!p.audio) DD.stop(); clearTimeout(ringingTimer); });
     }
     ringingTimer = setTimeout(dismiss, 90000);
     const sound = S.me?.user.sound || p.sound;
     const voice = el.querySelector("[data-voice]");
-    if (voice && opened) return listen(voice);
+    if (voice && opened) return DD.listen(voice);
     // Avec un message vocal : la sonnerie une seule fois, puis la voix.
     DD.play(sound, voice ? 1 : 3);
     DD.vibrate([400, 150, 400, 150, 800]);
-    if (voice) listen(voice, (DD.sounds[sound] || DD.sounds.classique).duration);
+    if (voice) DD.listen(voice, { delay: (DD.sounds[sound] || DD.sounds.classique).duration });
   }
 
   function replySheet(r) {
@@ -581,7 +570,8 @@
 
   function replyLine(r) {
     if (!r.replied_at) return "";
-    const text = r.reply_kind === "message" ? `« ${esc(r.reply_message)} »` : REPLY_TEXT[r.reply_kind];
+    const text = r.reply_kind === "message" ? `« ${esc(r.reply_message)} »`
+      : r.reply_kind === "voice" ? "Message vocal" : REPLY_TEXT[r.reply_kind];
     return `<div class="reply-line ${r.reply_kind}">${icons.reply}<span>Vous : ${text}</span></div>`;
   }
 

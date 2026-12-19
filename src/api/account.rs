@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use axum::{
     Json,
+    body::Bytes,
     extract::{Path, Query, State},
     http::{HeaderMap, header},
     response::{IntoResponse, Response},
@@ -396,7 +397,7 @@ pub async fn ring_media(
     .fetch_optional(&st.db)
     .await?
     .ok_or(AppError::NotFound)?;
-    Ok(media::response(mime, data))
+    Ok(media::response(&mime, media::CACHE_PRIVATE, data))
 }
 
 /// Délai pendant lequel le résident peut répondre à un coup de sonnette.
@@ -428,26 +429,73 @@ pub async fn reply_ring(
         }
         _ => return Err(AppError::bad("Réponse inconnue.")),
     };
-    let done: Option<i64> = sqlx::query_scalar(
+    let token = save_reply(&st, &user, id, &b.kind, message.as_deref()).await?;
+    // Une réponse vocale précédente n'a plus lieu d'être.
+    st.voices.remove(token);
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// Réponse vocale : transmise au visiteur si sa page est restée ouverte, jamais enregistrée.
+pub async fn reply_voice(
+    State(st): State<AppState>,
+    Auth(user): Auth,
+    Path(id): Path<i64>,
+    body: Bytes,
+) -> AppResult<Json<Value>> {
+    st.limiter
+        .check(format!("voice:{}", user.id), 20, Duration::from_secs(300))?;
+    let voice = media::audio(body.to_vec())?;
+    let token = ring_token(&st, &user, id).await?;
+    // Le son d'abord : le visiteur ne doit pas apprendre la réponse avant de pouvoir l'écouter.
+    st.voices.put(token, voice);
+    if let Err(e) = save_reply(&st, &user, id, "voice", None).await {
+        st.voices.remove(token);
+        return Err(e);
+    }
+    Ok(Json(json!({ "ok": true })))
+}
+
+fn too_late() -> AppError {
+    AppError::bad("Il est trop tard pour répondre à ce coup de sonnette.")
+}
+
+/// Jeton du visiteur, si le résident peut encore lui répondre.
+async fn ring_token(st: &AppState, user: &User, id: i64) -> AppResult<Uuid> {
+    sqlx::query_scalar(
+        "SELECT r.visitor_token FROM rings r JOIN doorbells d ON d.id = r.doorbell_id
+         WHERE r.id = $1 AND d.user_id = $2 AND r.created_at >= d.linked_at
+           AND r.created_at > now() - make_interval(mins => $3)",
+    )
+    .bind(id)
+    .bind(user.id)
+    .bind(REPLY_WINDOW_MINUTES)
+    .fetch_optional(&st.db)
+    .await?
+    .ok_or_else(too_late)
+}
+
+async fn save_reply(
+    st: &AppState,
+    user: &User,
+    id: i64,
+    kind: &str,
+    message: Option<&str>,
+) -> AppResult<Uuid> {
+    sqlx::query_scalar(
         "UPDATE rings r SET reply_kind = $3, reply_message = $4, replied_at = now()
          FROM doorbells d
          WHERE r.id = $1 AND d.id = r.doorbell_id AND d.user_id = $2 AND r.created_at >= d.linked_at
            AND r.created_at > now() - make_interval(mins => $5)
-         RETURNING r.id",
+         RETURNING r.visitor_token",
     )
     .bind(id)
     .bind(user.id)
-    .bind(&b.kind)
-    .bind(&message)
+    .bind(kind)
+    .bind(message)
     .bind(REPLY_WINDOW_MINUTES)
     .fetch_optional(&st.db)
-    .await?;
-    if done.is_none() {
-        return Err(AppError::bad(
-            "Il est trop tard pour répondre à ce coup de sonnette.",
-        ));
-    }
-    Ok(Json(json!({ "ok": true })))
+    .await?
+    .ok_or_else(too_late)
 }
 
 pub async fn leave_doorbell(

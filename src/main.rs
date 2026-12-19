@@ -27,6 +27,7 @@ mod geo;
 mod media;
 mod push;
 mod util;
+mod voices;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -34,6 +35,7 @@ pub struct AppState {
     pub cfg: Arc<config::Config>,
     pub pusher: Arc<push::Pusher>,
     pub limiter: Arc<util::RateLimiter>,
+    pub voices: Arc<voices::Voices>,
 }
 
 const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
@@ -69,12 +71,15 @@ async fn main() -> anyhow::Result<()> {
     let pusher = push::Pusher::load(&db, &cfg).await?;
 
     spawn_cleanup(db.clone());
+    let voices = Arc::new(voices::Voices::default());
+    spawn_voice_purge(voices.clone());
 
     let state = AppState {
         db,
         pusher: Arc::new(pusher),
         limiter: Arc::new(util::RateLimiter::default()),
         cfg: Arc::new(cfg.clone()),
+        voices,
     };
 
     let dir = cfg.static_dir.clone();
@@ -140,6 +145,17 @@ fn spawn_cleanup(db: PgPool) {
             if let Err(e) = cleanup(&db).await {
                 tracing::warn!("ménage : {e}");
             }
+        }
+    });
+}
+
+/// Chaque minute : réponses vocales que le visiteur n'est pas venu chercher.
+fn spawn_voice_purge(voices: Arc<voices::Voices>) {
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(60));
+        loop {
+            tick.tick().await;
+            voices.purge(voices::TTL);
         }
     });
 }

@@ -6,6 +6,7 @@ use axum::{
     Json,
     extract::{Multipart, Path, State, multipart::MultipartError},
     http::StatusCode,
+    response::Response,
 };
 use chrono::{DateTime, Utc};
 use serde::Serialize;
@@ -256,6 +257,18 @@ struct RingStatus {
     reply_kind: Option<String>,
     reply_message: Option<String>,
     replied_at: Option<DateTime<Utc>>,
+}
+
+/// Réponse vocale du résident, tant que le visiteur ne l'a pas reçue.
+pub async fn reply_voice(State(st): State<AppState>, Path(token): Path<Uuid>) -> AppResult<Response> {
+    let (mime, data) = st.voices.get(token).ok_or(AppError::NotFound)?;
+    Ok(media::response(mime, media::CACHE_NEVER, data))
+}
+
+/// Le visiteur a bien reçu la réponse vocale : le serveur l'oublie.
+pub async fn forget_voice(State(st): State<AppState>, Path(token): Path<Uuid>) -> Json<Value> {
+    st.voices.remove(token);
+    Json(json!({ "ok": true }))
 }
 
 /// Réponse du résident, consultée par la page visiteur restée ouverte.

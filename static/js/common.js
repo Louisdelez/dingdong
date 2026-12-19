@@ -42,7 +42,7 @@ const DD = (() => {
 
   async function api(method, path, body) {
     const opts = { method, headers: {}, credentials: "same-origin" };
-    if (body instanceof FormData) {
+    if (body instanceof FormData || body instanceof Blob) {
       opts.body = body;
     } else if (body !== undefined) {
       opts.headers["Content-Type"] = "application/json";
@@ -205,7 +205,7 @@ const DD = (() => {
    * Si le navigateur refuse le son sans geste (iPhone, app tout juste ouverte), `onwait` est
    * appelé et la lecture part au premier toucher, où qu'il soit.
    */
-  async function playVoice(url, { delay = 0, onstart, onwait, onend } = {}) {
+  async function playVoice(url, { delay = 0, onload, onstart, onwait, onend } = {}) {
     if (delay) stopVoice(); else stop();
     const v = { onend, cancelled: false };
     voiceNow = v;
@@ -219,6 +219,7 @@ const DD = (() => {
       if (!v.cancelled) { stopVoice(); toast(err.message, true); }
       return;
     }
+    onload?.();
     if (v.cancelled) return;
 
     const start = () => {
@@ -253,9 +254,57 @@ const DD = (() => {
     v.timer = setTimeout(ready, Math.max(0, after - performance.now()));
   }
 
+  /** Bouton d'écoute d'un message vocal ; un appui le lit ou l'arrête. */
+  const voiceButton = (url) => `
+    <button class="voice" type="button" data-voice="${esc(url)}" aria-label="Écouter le message vocal">
+      <span class="voice-ico">${icons.play}</span><span class="voice-bar"><i></i></span><span class="voice-label">Écouter</span>
+    </button>`;
+
+  /** Lecture depuis un bouton d'écoute. `onload` : le son est reçu en entier. */
+  function listen(btn, { delay = 0, onload } = {}) {
+    const ico = btn.querySelector(".voice-ico");
+    const bar = btn.querySelector(".voice-bar i");
+    const label = btn.querySelector(".voice-label");
+    playVoice(btn.dataset.voice, {
+      delay,
+      onload,
+      onwait() {
+        btn.classList.add("waiting");
+        label.textContent = "Touchez pour écouter";
+      },
+      onstart(duration) {
+        btn.classList.remove("waiting");
+        btn.classList.add("playing");
+        btn.dataset.since = String(performance.now());
+        ico.innerHTML = icons.stop;
+        label.textContent = `${Math.max(1, Math.round(duration))} s`;
+        bar.style.transition = `width ${duration}s linear`;
+        bar.style.width = "100%";
+      },
+      onend() {
+        btn.classList.remove("playing", "waiting");
+        ico.innerHTML = icons.play;
+        label.textContent = "Écouter";
+        bar.style.transition = "none";
+        bar.style.width = "0";
+      },
+    });
+  }
+
+  document.addEventListener("click", (e) => {
+    const voice = e.target.closest("[data-voice]");
+    if (voice) {
+      // Ce toucher vient peut-être de lancer la lecture qui attendait un geste.
+      const justStarted = performance.now() - Number(voice.dataset.since || -1e9) < 600;
+      if (voice.classList.contains("waiting") || (voice.classList.contains("playing") && justStarted)) return;
+      if (voice.classList.contains("playing")) stop();
+      else listen(voice);
+    }
+  });
+
   function vibrate(pattern = [300, 120, 300]) {
     try { navigator.vibrate?.(pattern); } catch {}
   }
 
-  return { icons, esc, api, toast, sounds, play, playVoice, stop, vibrate, unlockOnGesture };
+  return { icons, esc, api, toast, sounds, play, voiceButton, listen, stop, vibrate, unlockOnGesture };
 })();

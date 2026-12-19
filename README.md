@@ -5,7 +5,7 @@
 DingDong remplace la sonnette d'une maison ou d'un immeuble par un simple QR code. Le visiteur (livreur, ami, technicien…) scanne l'affiche collée sur la porte, choisit la personne et appuie sur la sonnette. Le résident reçoit aussitôt une notification sur son téléphone, avec un message facultatif du visiteur (« C'est le livreur »), une photo ou un message vocal.
 
 - **Visiteur** : aucune application ni compte. Un scan, un bouton, c'est sonné. Il peut joindre un mot et une photo, ou maintenir la sonnette pour laisser un message vocal de 15 secondes.
-- **Résident** : l'app **DingDong** (PWA, `/app/`) installée sur Android ou iPhone, avec notifications. Il répond au visiteur comme à un appel : **J'arrive**, **Je ne suis pas là** ou un message personnalisé (« J'arrive dans 5 minutes », « Laissez le colis devant la porte »). Le visiteur voit la réponse en direct tant que sa page reste ouverte.
+- **Résident** : l'app **DingDong** (PWA, `/app/`) installée sur Android ou iPhone, avec notifications. Il répond au visiteur comme à un appel : **J'arrive**, **Je ne suis pas là**, un message vocal ou un message personnalisé (« J'arrive dans 5 minutes », « Laissez le colis devant la porte »). Le visiteur voit la réponse en direct tant que sa page reste ouverte.
 - **Gestionnaire** (propriétaire, régie, conciergerie) : l'app séparée **DingDong Admin** (PWA, `/admin/`). Il crée le bâtiment, imprime l'affiche A4 et invite les résidents par lien ou par code.
 
 ### Site vitrine
@@ -111,9 +111,10 @@ Changer `PUBLIC_URL` après impression rend les affiches existantes obsolètes :
 - **Anti-abus** : une sonnerie toutes les 5 secondes par sonnette, 15 par visiteur toutes les 5 minutes. Messages limités à 80 caractères.
 - **Photo** : prise avec l'appareil photo intégré à la page (avant ou arrière), réduite à 640 pixels et compressée sur le téléphone du visiteur (30 Ko au plus en pratique). Aucune donnée de localisation ni d'appareil n'est transmise avec l'image.
 - **Message vocal** : appui long sur la sonnette, 15 secondes au plus, relâcher pour envoyer. App ouverte, il est lu automatiquement après la sonnerie ; depuis la notification, à l'ouverture de l'app. Sur iPhone, Apple interdit le son tant que l'écran n'a pas été touché : si l'app vient d'être lancée, la lecture part au premier toucher.
+- **Réponse vocale** : le résident répond aussi de vive voix, 15 secondes au plus. La réponse est lue automatiquement sur la page du visiteur si elle est restée ouverte. Elle n'est jamais enregistrée : le serveur la garde en mémoire vive, l'efface dès que le visiteur l'a reçue, et au plus tard après 15 minutes. L'historique note seulement qu'une réponse vocale a été donnée.
 - **Conservation** : photos et messages vocaux sont effacés de la base après 30 jours. Le reste de l'historique est gardé.
 - **Sonner sur place uniquement** (désactivé par défaut) : dans DingDong Admin, le gestionnaire peut exiger, bâtiment par bâtiment, que le visiteur partage sa position et se trouve à moins de 100 m, 250 m, 500 m ou 1 km. Le serveur vérifie la distance à chaque coup de sonnette, ne donne les noms des résidents qu'aux visiteurs sur place et n'enregistre jamais leur position. Cela décourage les abus, sans arrêter quelqu'un qui falsifie volontairement sa position.
-- **Réponse au visiteur** : possible pendant 15 minutes après le coup de sonnette. La page visiteur interroge le serveur toutes les quelques secondes pendant 10 minutes, avec un jeton aléatoire propre à ce coup de sonnette.
+- **Réponse au visiteur** : possible pendant 15 minutes après le coup de sonnette. La page visiteur interroge le serveur toutes les quelques secondes pendant 15 minutes, avec un jeton aléatoire propre à ce coup de sonnette.
 - **Historique** : tous les coups de sonnette sont conservés, avec le message du visiteur et la réponse donnée. Un résident ne voit que ceux reçus depuis son arrivée dans le logement.
 - **Vie privée** : la page visiteur n'affiche que les sonnettes actives.
 
@@ -127,6 +128,7 @@ Changer `PUBLIC_URL` après impression rend les affiches existantes obsolètes :
 | `GET` | `/api/me/rings?before=&limit=` | connecté |
 | `GET` | `/api/me/rings/{id}/photo`, `/api/me/rings/{id}/audio` | résident |
 | `POST` | `/api/me/rings/{id}/reply` (`arriving`, `absent`, `message`) | résident |
+| `POST` | `/api/me/rings/{id}/voice` (réponse vocale, son brut) | résident |
 | `POST` | `/api/me/doorbells/{id}/leave` | résident |
 | `POST` | `/api/push/subscribe`, `/api/push/unsubscribe`, `/api/push/test` | connecté |
 | `GET` / `POST` | `/api/invites/{code}`, `/api/invites/{code}/accept` | public / connecté |
@@ -144,6 +146,7 @@ Changer `PUBLIC_URL` après impression rend les affiches existantes obsolètes :
 | `POST` | `/api/public/b/{slug}/locate` (position du visiteur, si exigée) | public |
 | `POST` | `/api/public/b/{slug}/ring` (`multipart/form-data` : `doorbell_id`, `message`, `photo`, `audio`, `position`) | public |
 | `GET` | `/api/public/rings/{jeton}` (réponse du résident) | public |
+| `GET` `DELETE` | `/api/public/rings/{jeton}/voice` (réponse vocale, puis effacement) | public |
 
 ## Crédits
 

@@ -253,6 +253,18 @@
             </button>`).join("")}</div>`
           : `<div class="card empty small">Ajoutez une sonnette par logement, puis invitez chaque résident.</div>`}
         </section>
+        <section class="section">
+          <div class="list">
+            <button class="item" data-location>
+              <span class="avatar ${building.geo_enabled ? "on" : ""}">${icons.pin}</span>
+              <div class="grow">
+                <div class="item-title">Sonner sur place uniquement</div>
+                <div class="item-sub">${building.geo_enabled ? `Activé · ${fmtRadius(building.radius_m)} autour du bâtiment` : "Désactivé"}</div>
+              </div>
+              <span class="chev">${icons.chev}</span>
+            </button>
+          </div>
+        </section>
       </main>
       ${tabbar("immeubles")}`;
 
@@ -260,6 +272,7 @@
     on(app, "[data-back]", () => go("#/immeubles"));
     on(app, "[data-edit]", () => editBuildingSheet(building));
     on(app, "[data-add]", () => addDoorbellSheet(building));
+    on(app, "[data-location]", () => locationSheet(building));
     on(app, "[data-bell]", (el) => doorbellSheet(doorbells.find((d) => d.id === el.dataset.bell)));
   }
 
@@ -295,6 +308,101 @@
           S.buildings = null;
           S.detail = null;
           go("#/immeubles");
+        });
+      });
+    });
+  }
+
+  // ---------- Sonner sur place uniquement (anti-abus, désactivé par défaut) ----------
+
+  const RADII = [100, 250, 500, 1000];
+  const fmtRadius = (m) => (m >= 1000 ? `${m / 1000} km` : `${m} m`);
+
+  /** Coordonnées collées : « 46.2044, 6.1432 » ou lien Google Maps / Plans / OpenStreetMap. */
+  function parsePosition(text) {
+    const n = "(-?\\d{1,3}(?:\\.\\d+)?)";
+    const found = [`!3d${n}!4d${n}`, `@${n},${n}`, `[?&](?:q|ll|query|coordinate)=${n}(?:,|%2C)\\s*${n}`, `mlat=${n}&mlon=${n}`, `^\\s*${n}\\s*[,; ]\\s*${n}\\s*$`]
+      .map((re) => text.match(new RegExp(re, "i"))).find(Boolean);
+    if (!found) return null;
+    const [lat, lon] = [Number(found[1]), Number(found[2])];
+    return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
+  }
+
+  function locationSheet(b) {
+    let pos = b.latitude == null ? null : { lat: b.latitude, lon: b.longitude };
+    const radii = RADII.includes(b.radius_m) ? RADII : [...RADII, b.radius_m].sort((x, y) => x - y);
+    sheet(`
+      <form class="stack" novalidate>
+        <div class="row">
+          <h2 class="grow">Sonner sur place uniquement</h2>
+          <label class="switch"><input type="checkbox" name="enabled" ${b.geo_enabled ? "checked" : ""} aria-label="Sonner sur place uniquement"><span></span></label>
+        </div>
+        <p class="muted small">Contre les abus : le visiteur partage sa position et doit être près du bâtiment pour sonner.</p>
+        <div class="stack" id="zone">
+          <label class="field"><span>Position du bâtiment</span>
+            <input class="input" name="position" inputmode="text" autocomplete="off" placeholder="Coordonnées ou lien Google Maps"></label>
+          <button class="btn block ghost" type="button" data-here>${icons.pin} Je suis sur place</button>
+          <a class="link hidden" data-map target="_blank" rel="noopener noreferrer">Vérifier sur la carte</a>
+          <div class="field"><span>Distance maximale</span>
+            <div class="segmented radii">${radii.map((m) => `<button type="button" data-radius="${m}" class="${m === b.radius_m ? "on" : ""}">${fmtRadius(m)}</button>`).join("")}</div></div>
+        </div>
+        <p class="error" role="alert"></p>
+        <button class="btn block accent" type="submit">Enregistrer</button>
+      </form>`, (el, close) => {
+      const form = el.querySelector("form");
+      const { enabled, position } = form.elements;
+      const error = el.querySelector(".error");
+      const map = el.querySelector("[data-map]");
+      let radius = b.radius_m;
+      position.blur();
+
+      const showMap = () => {
+        map.classList.toggle("hidden", !pos);
+        if (pos) map.href = `https://www.openstreetmap.org/?mlat=${pos.lat}&mlon=${pos.lon}#map=18/${pos.lat}/${pos.lon}`;
+      };
+      const setPos = (p) => {
+        pos = p;
+        position.value = p ? `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}` : "";
+        showMap();
+      };
+      const toggle = () => el.querySelector("#zone").classList.toggle("hidden", !enabled.checked);
+      setPos(pos);
+      toggle();
+      enabled.addEventListener("change", toggle);
+      position.addEventListener("input", () => { pos = parsePosition(position.value); error.textContent = ""; showMap(); });
+
+      on(el, "[data-radius]", (btn) => {
+        radius = Number(btn.dataset.radius);
+        el.querySelectorAll("[data-radius]").forEach((x) => x.classList.toggle("on", x === btn));
+      });
+      on(el, "[data-here]", (btn) => {
+        btn.disabled = true;
+        error.textContent = "";
+        const end = (text = "") => { btn.disabled = false; error.textContent = text; };
+        if (!navigator.geolocation) return end("Cet appareil ne partage pas sa position.");
+        navigator.geolocation.getCurrentPosition(
+          ({ coords }) => {
+            if (coords.accuracy > 200) return end("Position trop imprécise ici. Collez plutôt les coordonnées du bâtiment.");
+            setPos({ lat: coords.latitude, lon: coords.longitude });
+            end();
+          },
+          (err) => end(err.code === err.PERMISSION_DENIED ? "Autorisez la localisation pour DingDong Admin." : "Position introuvable. Réessayez."),
+          { enableHighAccuracy: true, timeout: 15000 },
+        );
+      });
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (enabled.checked && !pos) {
+          error.textContent = position.value.trim() ? "Position non reconnue. Collez des coordonnées, ex. 46.2044, 6.1432." : "Indiquez la position du bâtiment.";
+          return;
+        }
+        busy(form.querySelector("button[type=submit]"), async () => {
+          await api("PATCH", `/api/admin/buildings/${b.id}`, {
+            location: { enabled: enabled.checked, latitude: pos?.lat ?? null, longitude: pos?.lon ?? null, radius_m: radius },
+          });
+          close();
+          await reloadDetail();
+          toast(enabled.checked ? "Activé : il faut être sur place pour sonner" : "Désactivé");
         });
       });
     });

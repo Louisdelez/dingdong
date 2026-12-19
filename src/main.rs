@@ -5,7 +5,7 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 use anyhow::Context;
 use axum::{
     Router,
-    extract::State,
+    extract::{DefaultBodyLimit, State},
     http::StatusCode,
     http::{HeaderValue, header},
     response::Redirect,
@@ -23,6 +23,8 @@ mod api;
 mod auth;
 mod config;
 mod error;
+mod geo;
+mod media;
 mod push;
 mod util;
 
@@ -96,8 +98,10 @@ async fn main() -> anyhow::Result<()> {
         // Page visiteur (QR code)
         .route("/b/{slug}", page("ring.html"))
         .fallback_service(ServeDir::new(&dir))
-        .layer(RequestBodyLimitLayer::new(64 * 1024))
-        .layer(SetResponseHeaderLayer::overriding(
+        // 64 Ko partout, sauf l'envoi d'une photo ou d'un message vocal (limite propre à la route).
+        .layer(DefaultBodyLimit::max(64 * 1024))
+        .layer(RequestBodyLimitLayer::new(media::UPLOAD_MAX))
+        .layer(SetResponseHeaderLayer::if_not_present(
             header::CACHE_CONTROL,
             HeaderValue::from_static("no-cache"),
         ))
@@ -126,18 +130,31 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Ménage horaire : sessions expirées. L'historique des sonneries est conservé.
+/// Ménage horaire : sessions expirées, photos et messages vocaux de plus de 30 jours.
+/// Le reste de l'historique est conservé.
 fn spawn_cleanup(db: PgPool) {
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(3600));
         loop {
             tick.tick().await;
-            let result = sqlx::query("DELETE FROM sessions WHERE expires_at < now()")
-                .execute(&db)
-                .await;
-            if let Err(e) = result {
+            if let Err(e) = cleanup(&db).await {
                 tracing::warn!("ménage : {e}");
             }
         }
     });
+}
+
+async fn cleanup(db: &PgPool) -> sqlx::Result<()> {
+    sqlx::query("DELETE FROM sessions WHERE expires_at < now()")
+        .execute(db)
+        .await?;
+    let erased = sqlx::query("DELETE FROM ring_media WHERE created_at < now() - make_interval(days => $1)")
+        .bind(media::KEEP_DAYS)
+        .execute(db)
+        .await?
+        .rows_affected();
+    if erased > 0 {
+        tracing::info!(erased, "photos et messages vocaux expirés effacés");
+    }
+    Ok(())
 }

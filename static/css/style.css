@@ -177,6 +177,8 @@ button.item:active { background: var(--surface-2); }
 .segmented button { min-height: 42px; border: 0; border-radius: 12px; background: none; font-weight: 650; color: var(--muted); cursor: pointer; }
 .segmented button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 
+.segmented.radii { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+
 .choice { display: grid; gap: 10px; }
 .choice label {
   display: flex; gap: 12px; align-items: flex-start;
@@ -429,6 +431,99 @@ button.item:active { background: var(--surface-2); }
 .composer .input { padding-right: 56px; }
 .composer .count { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .composer .hint { margin: 0 0 8px 4px; font-size: 13.5px; color: var(--muted); }
+
+/* Photo jointe */
+.composer .input { padding-right: 98px; }
+.composer .count { right: 58px; }
+.composer .cam {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 42px; height: 42px; border: 0; border-radius: 12px;
+  display: grid; place-items: center; cursor: pointer;
+  background: var(--surface-2); color: var(--ink);
+}
+.composer .cam svg { width: 22px; height: 22px; }
+.attach { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.attached { position: relative; display: inline-flex; align-items: center; gap: 8px; }
+.attached.photo img { display: block; height: 72px; max-width: 130px; border-radius: 12px; object-fit: cover; }
+.attached.audio { padding: 10px 38px 10px 12px; border-radius: 12px; background: var(--surface); font-size: 14px; font-weight: 600; }
+.attached.audio svg { width: 18px; height: 18px; }
+.attached button { position: absolute; top: -7px; right: -7px; width: 28px; height: 28px; padding: 0; border: 2px solid var(--bg); border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; cursor: pointer; }
+.attached button svg { width: 13px; height: 13px; stroke-width: 3; }
+
+/* Appui long : pas de sélection de texte ni de menu du téléphone */
+.bell { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.bell svg { pointer-events: none; }
+.talk-hint { margin: 0 0 10px 4px; }
+.section + .talk-hint, #search + .talk-hint { margin-top: 14px; }
+.talk-hint + .list.section { margin-top: 0; }
+
+/* Appareil photo */
+.camera { position: fixed; inset: 0; z-index: 60; background: #000; color: #fff; display: flex; flex-direction: column; }
+.camera video { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+.camera video.mirror { transform: scaleX(-1); }
+.camera-bar { display: flex; align-items: center; justify-content: space-around; padding: 20px 20px calc(24px + var(--safe-bottom)); }
+.camera-btn { width: 52px; height: 52px; border: 0; border-radius: 50%; background: rgb(255 255 255 / 16%); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.camera-btn svg { width: 24px; height: 24px; }
+.camera-btn.invisible { visibility: hidden; }
+.shutter { width: 76px; height: 76px; border-radius: 50%; border: 5px solid #fff; background: #fff; background-clip: content-box; padding: 4px; cursor: pointer; }
+.shutter:active { transform: scale(.94); }
+.camera button:disabled { opacity: .4; }
+
+/* Enregistrement du message vocal */
+.talk {
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: calc(24px + var(--safe-top)) 24px calc(28px + var(--safe-bottom));
+  background: var(--bg); text-align: center;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  animation: fade .15s ease;
+}
+.talk-who { font-size: 19px; font-weight: 700; }
+.talk-mic { position: relative; width: 168px; height: 168px; margin: 14px 0 4px; display: grid; place-items: center; color: var(--danger); }
+.talk-mic > svg { width: 62px; height: 62px; }
+.talk-mic > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.talk-mic circle { fill: none; stroke: var(--line); stroke-width: 7; }
+.talk-mic circle.left { stroke: var(--danger); stroke-linecap: round; stroke-dasharray: 100; animation: talk-left var(--talk-time) linear forwards; }
+@keyframes talk-left { to { stroke-dashoffset: 100; } }
+.talk-time { font-size: 34px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.talk .talk-hint { margin: 0; color: var(--muted); }
+.talk-actions { display: flex; gap: 12px; width: 100%; max-width: 360px; margin-top: 22px; }
+.talk-actions .btn { flex: 1; background: var(--surface-2); color: var(--ink); min-height: 58px; }
+.talk-actions .btn.accent { background: var(--accent); color: var(--accent-ink); }
+.talk:not(.hands-free) [data-send], .talk.hands-free .talk-hint { display: none; }
+
+/* Localisation */
+.locate { display: grid; gap: 12px; justify-items: center; text-align: center; padding: 28px 22px 22px; }
+.locate-ico { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
+.locate-ico svg { width: 32px; height: 32px; }
+.locate .error:empty { display: none; }
+[data-location] .avatar svg { width: 22px; height: 22px; }
+[data-map] { display: inline-block; font-size: 14.5px; }
+
+/* ---------- Photo et message vocal reçus ---------- */
+.ring-media { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; }
+.ring-photo { padding: 0; border: 0; background: none; cursor: zoom-in; }
+.ring-photo img { display: block; height: 76px; min-width: 56px; max-width: 130px; object-fit: cover; border-radius: 12px; background: var(--surface-2); }
+.voice {
+  display: inline-flex; align-items: center; gap: 10px;
+  min-height: 44px; max-width: 100%; padding: 5px 14px 5px 6px; border: 0; border-radius: 99px; white-space: nowrap;
+  background: var(--surface-2); color: var(--ink); font-weight: 650; font-size: 14px; cursor: pointer;
+}
+.voice-ico { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--bg); }
+.voice-ico svg { width: 18px; height: 18px; }
+.voice-bar { flex: 0 1 auto; width: 70px; height: 4px; border-radius: 4px; background: color-mix(in srgb, currentColor 22%, transparent); overflow: hidden; }
+.voice-bar i { display: block; width: 0; height: 100%; background: currentColor; }
+.ringing .ring-media { flex-direction: column; margin: 0; gap: 14px; }
+.ringing .ring-photo img { height: auto; width: auto; max-width: min(78vw, 340px); max-height: 34vh; border-radius: 20px; }
+.ringing .voice { min-height: 58px; padding: 7px 20px 7px 8px; font-size: 17px; background: rgb(255 255 255 / 92%); color: #141414; }
+.ringing .voice-ico { width: 44px; height: 44px; background: #141414; color: var(--accent); }
+.ring-item .voice:not(.waiting) .voice-label { display: none; }
+.ringing .voice-bar { width: 90px; }
+.voice.waiting .voice-bar { display: none; }
+.ringing .voice.waiting { animation: pulse-soft 1.2s ease-in-out infinite; }
+@keyframes pulse-soft { 50% { transform: scale(1.05); } }
+.photo-view { position: fixed; inset: 0; z-index: 95; padding: 12px; border: 0; background: rgb(0 0 0 / 92%); display: grid; place-items: center; cursor: zoom-out; }
+.photo-view img { width: 100%; height: 100%; max-width: 900px; object-fit: contain; min-height: 0; }
 
 /* Affiche A4 : voir print.css */
 

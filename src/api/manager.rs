@@ -16,6 +16,7 @@ use crate::{
     AppState,
     auth::{Admin, User},
     error::{AppError, AppResult},
+    geo,
     util::{clean_text, new_invite_code, new_slug},
 };
 
@@ -27,6 +28,11 @@ struct Building {
     name: String,
     address: String,
     slug: String,
+    /// Sonner sur place uniquement (désactivé par défaut).
+    geo_enabled: bool,
+    latitude: Option<f64>,
+    longitude: Option<f64>,
+    radius_m: i32,
     created_at: DateTime<Utc>,
 }
 
@@ -55,7 +61,8 @@ struct AdminDoorbell {
 
 async fn owned_building(st: &AppState, user: &User, id: Uuid) -> AppResult<Building> {
     sqlx::query_as(
-        "SELECT id, name, address, slug, created_at FROM buildings WHERE id = $1 AND owner_id = $2",
+        "SELECT id, name, address, slug, geo_enabled, latitude, longitude, radius_m, created_at
+         FROM buildings WHERE id = $1 AND owner_id = $2",
     )
     .bind(id)
     .bind(user.id)
@@ -165,6 +172,16 @@ pub async fn get(
 pub struct UpdateBody {
     name: Option<String>,
     address: Option<String>,
+    location: Option<LocationBody>,
+}
+
+/// Zone dans laquelle un visiteur doit se trouver pour sonner.
+#[derive(Deserialize)]
+pub struct LocationBody {
+    enabled: bool,
+    latitude: Option<f64>,
+    longitude: Option<f64>,
+    radius_m: i32,
 }
 
 pub async fn update(
@@ -184,12 +201,35 @@ pub async fn update(
     if let Some(address) = b.address {
         building.address = clean_text(&address, 120);
     }
-    sqlx::query("UPDATE buildings SET name = $2, address = $3 WHERE id = $1")
-        .bind(id)
-        .bind(&building.name)
-        .bind(&building.address)
-        .execute(&st.db)
-        .await?;
+    if let Some(l) = b.location {
+        let position = l.latitude.zip(l.longitude);
+        if position.is_some_and(|(lat, lon)| !geo::valid_coordinates(lat, lon)) {
+            return Err(AppError::bad("Position du bâtiment invalide."));
+        }
+        if l.enabled && position.is_none() {
+            return Err(AppError::bad("Indiquez d'abord la position du bâtiment."));
+        }
+        if !(50..=5000).contains(&l.radius_m) {
+            return Err(AppError::bad("Distance invalide."));
+        }
+        building.geo_enabled = l.enabled;
+        building.latitude = position.map(|p| p.0);
+        building.longitude = position.map(|p| p.1);
+        building.radius_m = l.radius_m;
+    }
+    sqlx::query(
+        "UPDATE buildings SET name = $2, address = $3, geo_enabled = $4, latitude = $5,
+                longitude = $6, radius_m = $7 WHERE id = $1",
+    )
+    .bind(id)
+    .bind(&building.name)
+    .bind(&building.address)
+    .bind(building.geo_enabled)
+    .bind(building.latitude)
+    .bind(building.longitude)
+    .bind(building.radius_m)
+    .execute(&st.db)
+    .await?;
     Ok(Json(json!({ "building": building })))
 }
 

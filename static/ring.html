@@ -16,15 +16,18 @@
   <div class="composer hidden" id="composer">
     <div class="composer-inner">
       <div id="status" class="hidden" role="status" aria-live="polite"></div>
-      <p class="hint">Un mot pour la personne ? (facultatif)</p>
+      <p class="hint">Un mot ou une photo ? (facultatif)</p>
+      <div id="attach" class="attach hidden"></div>
       <div class="input-wrap">
         <input class="input" id="message" type="text" maxlength="80" autocomplete="off" enterkeyhint="done"
                placeholder="Ex. C'est le livreur" aria-label="Message facultatif">
         <span class="count" id="count">80</span>
+        <button class="cam" id="camera" type="button" aria-label="Prendre une photo"></button>
       </div>
     </div>
   </div>
   <script src="/js/common.js"></script>
+  <script src="/js/capture.js"></script>
   <script src="/js/ring.js"></script>
 </body>
 </html>

@@ -60,7 +60,7 @@ self.addEventListener("notificationclick", (event) => {
     const existing = windows.find((c) => new URL(c.url).pathname.startsWith("/app/"));
     if (existing) {
       await existing.focus();
-      if (data.kind === "ring") existing.postMessage({ type: "dingdong", payload: data });
+      if (data.kind === "ring") existing.postMessage({ type: "dingdong", payload: data, opened: true });
       return;
     }
     await self.clients.openWindow(target);

@@ -24,6 +24,11 @@ const DD = (() => {
     edit: svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/>'),
     close: svg('<path d="M18 6 6 18M6 6l12 12"/>'),
     send: svg('<path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/>'),
+    camera: svg('<path d="M4 8h3l1.6-2.4A1.4 1.4 0 0 1 9.8 5h4.4a1.4 1.4 0 0 1 1.2.6L17 8h3a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 4 8Z"/><circle cx="12" cy="13" r="3.4"/>'),
+    flip: svg('<path d="M4 11a8 8 0 0 1 14-4.6L20 8.5M20 4v4.5h-4.5"/><path d="M20 13a8 8 0 0 1-14 4.6L4 15.5M4 20v-4.5h4.5"/>'),
+    mic: svg('<rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"/>'),
+    pin: svg('<path d="M12 21.5s7-6.1 7-11.5a7 7 0 1 0-14 0c0 5.4 7 11.5 7 11.5Z"/><circle cx="12" cy="10" r="2.6"/>'),
+    stop: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>`,
     clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
     reply: svg('<path d="m9 14-5-5 5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
     apple: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>`,
@@ -37,7 +42,9 @@ const DD = (() => {
 
   async function api(method, path, body) {
     const opts = { method, headers: {}, credentials: "same-origin" };
-    if (body !== undefined) {
+    if (body instanceof FormData) {
+      opts.body = body;
+    } else if (body !== undefined) {
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(body);
     }
@@ -77,9 +84,12 @@ const DD = (() => {
       master.gain.value = 0.9;
       master.connect(ctx.destination);
     }
-    if (ctx.state === "suspended") ctx.resume();
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
     return ctx;
   }
+
+  // Gestes qui autorisent le son. iOS n'accepte que la fin du toucher, pas son début.
+  const GESTURES = ["pointerdown", "touchend", "click", "keydown"];
 
   // Débloque l'audio au premier geste (exigence iOS / Chrome).
   function unlockOnGesture() {
@@ -91,12 +101,11 @@ const DD = (() => {
         s.buffer = b;
         s.connect(master);
         s.start(0);
+        if (c.state !== "running") return;
       }
-      window.removeEventListener("pointerdown", unlock);
-      window.removeEventListener("keydown", unlock);
+      GESTURES.forEach((g) => window.removeEventListener(g, unlock));
     };
-    window.addEventListener("pointerdown", unlock);
-    window.addEventListener("keydown", unlock);
+    GESTURES.forEach((g) => window.addEventListener(g, unlock));
   }
 
   let active = [];
@@ -137,6 +146,7 @@ const DD = (() => {
 
   let loopTimer;
   function stop() {
+    stopVoice();
     clearTimeout(loopTimer);
     const now = ctx ? ctx.currentTime : 0;
     active.forEach((o) => { try { o.stop(now); } catch {} });
@@ -156,9 +166,96 @@ const DD = (() => {
     once(repeat);
   }
 
+  // ---------- Messages vocaux ----------
+
+  let voiceNow = null; // lecture en cours : { source, onend, cancelled }
+  const voiceCache = new Map(); // adresse → son décodé
+
+  function stopVoice() {
+    const v = voiceNow;
+    if (!v) return;
+    voiceNow = null;
+    v.cancelled = true;
+    clearTimeout(v.timer);
+    v.ungesture?.();
+    try { v.source?.stop(); } catch {}
+    if (navigator.audioSession) navigator.audioSession.type = "auto";
+    v.onend?.();
+  }
+
+  async function loadVoice(url) {
+    if (!voiceCache.has(url)) {
+      const res = await fetch(url, { credentials: "same-origin" });
+      if (!res.ok) throw new Error(res.status === 404 ? "Ce message a été effacé." : "Message vocal indisponible.");
+      const bytes = await res.arrayBuffer();
+      let buffer;
+      try {
+        buffer = await audio().decodeAudioData(bytes);
+      } catch {
+        throw new Error("Ce téléphone ne peut pas lire ce message vocal.");
+      }
+      if (voiceCache.size > 20) voiceCache.delete(voiceCache.keys().next().value);
+      voiceCache.set(url, buffer);
+    }
+    return voiceCache.get(url);
+  }
+
+  /**
+   * Lit un message vocal, après `delay` secondes (le temps de la sonnerie).
+   * Si le navigateur refuse le son sans geste (iPhone, app tout juste ouverte), `onwait` est
+   * appelé et la lecture part au premier toucher, où qu'il soit.
+   */
+  async function playVoice(url, { delay = 0, onstart, onwait, onend } = {}) {
+    if (delay) stopVoice(); else stop();
+    const v = { onend, cancelled: false };
+    voiceNow = v;
+    const c = audio();
+    if (!c) return stopVoice();
+    const after = performance.now() + delay * 1000;
+    let buffer;
+    try {
+      buffer = await loadVoice(url);
+    } catch (err) {
+      if (!v.cancelled) { stopVoice(); toast(err.message, true); }
+      return;
+    }
+    if (v.cancelled) return;
+
+    const start = () => {
+      if (v.cancelled) return;
+      // iPhone : se faire entendre même avec le bouton silencieux, le temps du message.
+      if (navigator.audioSession) navigator.audioSession.type = "playback";
+      v.source = c.createBufferSource();
+      v.source.buffer = buffer;
+      v.source.connect(c.destination);
+      v.source.onended = () => { if (voiceNow === v) stopVoice(); };
+      v.source.start();
+      onstart?.(buffer.duration);
+    };
+    const ready = async () => {
+      if (c.state !== "running") {
+        await Promise.race([c.resume().catch(() => {}), new Promise((r) => setTimeout(r, 400))]);
+      }
+      if (v.cancelled) return;
+      if (c.state === "running") return start();
+      onwait?.(buffer.duration);
+      const go = () => c.resume().then(() => {
+        if (c.state !== "running" || !v.ungesture) return;
+        v.ungesture();
+        start();
+      }).catch(() => {});
+      v.ungesture = () => {
+        v.ungesture = null;
+        GESTURES.forEach((g) => window.removeEventListener(g, go));
+      };
+      GESTURES.forEach((g) => window.addEventListener(g, go));
+    };
+    v.timer = setTimeout(ready, Math.max(0, after - performance.now()));
+  }
+
   function vibrate(pattern = [300, 120, 300]) {
     try { navigator.vibrate?.(pattern); } catch {}
   }
 
-  return { icons, esc, api, toast, sounds, play, stop, vibrate, unlockOnGesture };
+  return { icons, esc, api, toast, sounds, play, playVoice, stop, vibrate, unlockOnGesture };
 })();

@@ -17,7 +17,7 @@ use crate::{
     AppState,
     auth::{self, Admin, AppKind, Auth, User},
     error::{AppError, AppResult},
-    push,
+    media, push,
     util::{ClientIp, clean_text, normalize_invite_code},
 };
 
@@ -329,6 +329,8 @@ struct RingItem {
     label: String,
     unit: String,
     building_name: String,
+    photo: bool,
+    audio: bool,
     reply_kind: Option<String>,
     reply_message: Option<String>,
     replied_at: Option<DateTime<Utc>>,
@@ -350,6 +352,10 @@ pub async fn rings(
     let limit = q.limit.unwrap_or(30).clamp(1, 100);
     let mut rings: Vec<RingItem> = sqlx::query_as(
         "SELECT r.id, r.message, r.created_at, d.label, d.unit, b.name AS building_name,
+                EXISTS (SELECT 1 FROM ring_media m WHERE m.ring_id = r.id AND m.kind = 'photo'
+                        AND m.created_at > now() - make_interval(days => $4)) AS photo,
+                EXISTS (SELECT 1 FROM ring_media m WHERE m.ring_id = r.id AND m.kind = 'audio'
+                        AND m.created_at > now() - make_interval(days => $4)) AS audio,
                 r.reply_kind, r.reply_message, r.replied_at
          FROM rings r
          JOIN doorbells d ON d.id = r.doorbell_id
@@ -360,6 +366,7 @@ pub async fn rings(
     .bind(user.id)
     .bind(q.before)
     .bind(limit + 1)
+    .bind(media::KEEP_DAYS)
     .fetch_all(&st.db)
     .await?;
     let has_more = rings.len() as i64 > limit;
@@ -367,6 +374,29 @@ pub async fn rings(
     Ok(Json(
         json!({ "rings": rings, "has_more": has_more, "reply_window_minutes": REPLY_WINDOW_MINUTES }),
     ))
+}
+
+/// Photo ou message vocal d'un coup de sonnette (`kind` : `photo` ou `audio`), pour son destinataire.
+pub async fn ring_media(
+    State(st): State<AppState>,
+    Auth(user): Auth,
+    Path((id, kind)): Path<(i64, String)>,
+) -> AppResult<Response> {
+    let (mime, data): (String, Vec<u8>) = sqlx::query_as(
+        "SELECT m.mime, m.data FROM ring_media m
+         JOIN rings r ON r.id = m.ring_id
+         JOIN doorbells d ON d.id = r.doorbell_id
+         WHERE m.ring_id = $1 AND m.kind = $2 AND d.user_id = $3 AND r.created_at >= d.linked_at
+           AND m.created_at > now() - make_interval(days => $4)",
+    )
+    .bind(id)
+    .bind(&kind)
+    .bind(user.id)
+    .bind(media::KEEP_DAYS)
+    .fetch_optional(&st.db)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    Ok(media::response(mime, data))
 }
 
 /// Délai pendant lequel le résident peut répondre à un coup de sonnette.

@@ -156,20 +156,88 @@
     return input;
   }
 
-  function showRinging(p) {
+  // ---------- Photo et message vocal du visiteur ----------
+
+  const mediaUrl = (id, kind) => `/api/me/rings/${Number(id)}/${kind}`;
+
+  function mediaHtml(r) {
+    if (!r.id || !(r.photo || r.audio)) return "";
+    return `<div class="ring-media">
+      ${r.photo ? `<button class="ring-photo" type="button" data-photo="${mediaUrl(r.id, "photo")}" aria-label="Agrandir la photo"><img src="${mediaUrl(r.id, "photo")}" alt="Photo du visiteur" loading="lazy"></button>` : ""}
+      ${r.audio ? `<button class="voice" type="button" data-voice="${mediaUrl(r.id, "audio")}" aria-label="Écouter le message vocal">
+        <span class="voice-ico">${icons.play}</span><span class="voice-bar"><i></i></span><span class="voice-label">Écouter</span></button>` : ""}
+    </div>`;
+  }
+
+  function listen(btn, delay = 0) {
+    const ico = btn.querySelector(".voice-ico");
+    const bar = btn.querySelector(".voice-bar i");
+    const label = btn.querySelector(".voice-label");
+    DD.playVoice(btn.dataset.voice, {
+      delay,
+      onwait() {
+        btn.classList.add("waiting");
+        label.textContent = "Touchez pour écouter";
+      },
+      onstart(duration) {
+        btn.classList.remove("waiting");
+        btn.classList.add("playing");
+        btn.dataset.since = String(performance.now());
+        ico.innerHTML = icons.stop;
+        label.textContent = `${Math.max(1, Math.round(duration))} s`;
+        bar.style.transition = `width ${duration}s linear`;
+        bar.style.width = "100%";
+      },
+      onend() {
+        btn.classList.remove("playing", "waiting");
+        ico.innerHTML = icons.play;
+        label.textContent = "Écouter";
+        bar.style.transition = "none";
+        bar.style.width = "0";
+      },
+    });
+  }
+
+  document.addEventListener("click", (e) => {
+    const voice = e.target.closest("[data-voice]");
+    if (voice) {
+      // Ce toucher vient peut-être de lancer la lecture qui attendait un geste.
+      const justStarted = performance.now() - Number(voice.dataset.since || -1e9) < 600;
+      if (voice.classList.contains("waiting") || (voice.classList.contains("playing") && justStarted)) return;
+      if (voice.classList.contains("playing")) DD.stop();
+      else listen(voice);
+      return;
+    }
+    const photo = e.target.closest("[data-photo]");
+    if (photo) {
+      const view = document.createElement("button");
+      view.className = "photo-view";
+      view.setAttribute("aria-label", "Fermer la photo");
+      view.innerHTML = `<img src="${esc(photo.dataset.photo)}" alt="Photo du visiteur">`;
+      view.addEventListener("click", () => view.remove());
+      document.body.append(view);
+      view.focus();
+    }
+  });
+
+  /** Alerte plein écran. `opened` : ouverte depuis la notification, le message vocal part aussitôt. */
+  function showRinging(p, opened = false) {
+    const age = p.at ? Date.now() - new Date(p.at) : 0;
+    const replyable = p.id && !p.replied_at && age < (S.replyWindow || 15) * 60000;
     document.querySelector(".ringing")?.remove();
     clearTimeout(ringingTimer);
     const el = document.createElement("div");
     el.className = "ringing";
     el.setAttribute("role", "alertdialog");
     el.innerHTML = `
-      <span class="bell-big">${icons.bell}</span>
-      <h1>On sonne !</h1>
+      ${p.photo ? "" : `<span class="bell-big">${icons.bell}</span>`}
+      <h1>${age < 3 * 60000 ? "On sonne !" : "On a sonné"}</h1>
       ${p.message ? `<p class="msg">« ${esc(p.message)} »</p>` : ""}
+      ${mediaHtml(p)}
       <p>${esc(p.building || "")}${p.unit ? " · " + esc(p.unit) : ""}</p>
       <p class="small">${p.at ? esc(fmtTime(p.at)) : ""}</p>
-      ${p.id ? replyForm(true) : ""}
-      <button class="link-plain" data-close-ringing>${p.id ? "Fermer sans répondre" : "Fermer"}</button>`;
+      ${replyable ? replyForm(true) : ""}
+      <button class="link-plain" data-close-ringing>${replyable ? "Fermer sans répondre" : "Fermer"}</button>`;
     document.body.append(el);
     const dismiss = () => {
       DD.stop();
@@ -178,14 +246,19 @@
       if (S.me && route().name !== "reglages") render();
     };
     el.querySelectorAll("[data-close-ringing]").forEach((b) => b.addEventListener("click", dismiss));
-    if (p.id) {
+    if (replyable) {
       const input = bindReplyForm(el, Number(p.id), dismiss);
       // Dès que le résident écrit, on coupe la sonnerie et on garde l'alerte ouverte.
-      input.addEventListener("focus", () => { DD.stop(); clearTimeout(ringingTimer); });
+      input.addEventListener("focus", () => { if (!p.audio) DD.stop(); clearTimeout(ringingTimer); });
     }
     ringingTimer = setTimeout(dismiss, 90000);
-    DD.play(S.me?.user.sound || p.sound, 3);
+    const sound = S.me?.user.sound || p.sound;
+    const voice = el.querySelector("[data-voice]");
+    if (voice && opened) return listen(voice);
+    // Avec un message vocal : la sonnerie une seule fois, puis la voix.
+    DD.play(sound, voice ? 1 : 3);
     DD.vibrate([400, 150, 400, 150, 800]);
+    if (voice) listen(voice, (DD.sounds[sound] || DD.sounds.classique).duration);
   }
 
   function replySheet(r) {
@@ -193,6 +266,7 @@
       <div class="stack">
         <h2>Répondre au visiteur</h2>
         <p class="muted">${r.message ? `« ${esc(r.message)} » · ` : ""}${esc(fmtTime(r.created_at))}</p>
+        ${mediaHtml(r)}
         ${replyForm()}
       </div>`, (el, close) => bindReplyForm(el, r.id, () => { close(); render(); }));
   }
@@ -200,7 +274,7 @@
   navigator.serviceWorker?.addEventListener("message", (e) => {
     const msg = e.data;
     if (msg?.type !== "dingdong") return;
-    if (msg.payload?.kind === "ring" && document.visibilityState === "visible") showRinging(msg.payload);
+    if (msg.payload?.kind === "ring" && (msg.opened || document.visibilityState === "visible")) showRinging(msg.payload, msg.opened);
     if (S.me) loadRings().then(refreshRingViews);
   });
 
@@ -230,7 +304,7 @@
   }
 
   function refreshRingViews() {
-    if (document.querySelector(".ringing, .sheet-backdrop")) return;
+    if (document.querySelector(".ringing, .sheet-backdrop, .photo-view, .voice.playing")) return;
     if (["accueil", "historique"].includes(route().name)) render();
   }
 
@@ -247,7 +321,8 @@
   }
   const go = (hash) => (location.hash === hash ? render() : (location.hash = hash));
   window.addEventListener("hashchange", () => {
-    document.querySelectorAll(".sheet-backdrop").forEach((el) => el.remove());
+    document.querySelectorAll(".sheet-backdrop, .photo-view").forEach((el) => el.remove());
+    if (!document.querySelector(".ringing")) DD.stop();
     render();
   });
 
@@ -521,6 +596,7 @@
         <div class="grow">
           <div class="item-title">${r.message ? `« ${esc(r.message)} »` : "Quelqu'un a sonné"}</div>
           ${relative || where ? `<div class="item-sub">${relative ? esc(when) : ""}${relative && where ? " · " : ""}${esc(where)}</div>` : ""}
+          ${mediaHtml(r)}
           ${replyLine(r)}
         </div>
         ${canReply(r) ? `<button class="btn small ghost" data-reply="${r.id}">Répondre</button>` : ""}
@@ -770,8 +846,9 @@
     // Ouverture depuis une notification : rejouer l'alerte si elle est récente.
     if (ringId) {
       const r = S.rings.find((x) => String(x.id) === ringId);
-      if (r && !r.replied_at && Date.now() - new Date(r.created_at) < 3 * 60000) {
-        showRinging({ id: r.id, message: r.message, building: r.building_name, unit: r.unit, at: r.created_at });
+      const recent = r && !r.replied_at && Date.now() - new Date(r.created_at) < 3 * 60000;
+      if (r && (recent || r.audio || r.photo)) {
+        showRinging({ ...r, building: r.building_name, at: r.created_at }, true);
       } else if (r && canReply(r)) {
         replySheet(r);
       }

@@ -1,9 +1,10 @@
 use axum::{
     Router,
+    extract::DefaultBodyLimit,
     routing::{get, patch, post},
 };
 
-use crate::AppState;
+use crate::{AppState, media};
 
 mod account;
 mod manager;
@@ -23,6 +24,7 @@ pub fn router() -> Router<AppState> {
         )
         .route("/me/rings", get(account::rings))
         .route("/me/rings/{id}/reply", post(account::reply_ring))
+        .route("/me/rings/{id}/{kind}", get(account::ring_media))
         .route("/me/doorbells/{id}/leave", post(account::leave_doorbell))
         .route("/push/subscribe", post(account::subscribe))
         .route("/push/unsubscribe", post(account::unsubscribe))
@@ -33,7 +35,11 @@ pub fn router() -> Router<AppState> {
         .nest("/admin", admin_router())
         // ----- Visiteurs -----
         .route("/public/b/{slug}", get(public::building))
-        .route("/public/b/{slug}/ring", post(public::ring))
+        .route("/public/b/{slug}/locate", post(public::locate))
+        .route(
+            "/public/b/{slug}/ring",
+            post(public::ring).layer(DefaultBodyLimit::max(media::UPLOAD_MAX)),
+        )
         .route("/public/rings/{token}", get(public::ring_status))
 }
 

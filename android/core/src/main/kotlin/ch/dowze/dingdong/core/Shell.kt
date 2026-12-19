@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -89,20 +90,30 @@ abstract class Shell(app: Application, val api: Api) : AndroidViewModel(app) {
         if (notice === n) notice = null
     }
 
+    private var starting: Job? = null
+
     fun start() {
         if (!api.signedIn) {
             stage = Stage.SignedOut
             return
         }
         stage = Stage.Loading
-        viewModelScope.launch {
-            try {
-                load()
-                stage = Stage.Ready
-            } catch (e: ApiException) {
-                if (expired(e)) return@launch signedOut()
-                offlineMessage = e.message.orEmpty()
-                stage = Stage.Offline
+        starting?.cancel()
+        starting = viewModelScope.launch {
+            // Sans réseau ou serveur indisponible (téléphone qui vient de démarrer, Wi-Fi pas encore
+            // connecté…) : on réessaie seul toutes les 5 s, l'app ne reste pas bloquée sur l'erreur.
+            while (true) {
+                try {
+                    load()
+                    stage = Stage.Ready
+                    return@launch
+                } catch (e: ApiException) {
+                    if (expired(e)) return@launch signedOut()
+                    offlineMessage = e.message.orEmpty()
+                    stage = Stage.Offline
+                }
+                delay(5_000)
+                if (stage != Stage.Offline) return@launch
             }
         }
     }

@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -67,22 +68,18 @@ class Ringer(private val context: Context, private val scope: CoroutineScope, pr
     private fun play(block: suspend () -> Unit) {
         stop()
         job = scope.launch {
-            val focus = if (Build.VERSION.SDK_INT >= 26) AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(VOICE).build() else null
-            if (focus != null) audio.requestAudioFocus(focus)
-            else @Suppress("DEPRECATION") audio.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            // `Any?` : sur Android 6 et 7, la classe AudioFocusRequest n'existe pas ; un champ de ce type
+            // dans la coroutine ferait planter l'app au premier son.
+            val focus: Any? = Compat.requestFocus(audio, VOICE)
             try {
                 block()
             } finally {
-                if (focus != null) audio.abandonAudioFocusRequest(focus) else @Suppress("DEPRECATION") audio.abandonAudioFocus(null)
+                Compat.abandonFocus(audio, focus)
             }
         }
     }
 
-    private fun vibrate() {
-        val v = context.getSystemService(Vibrator::class.java)
-        val pattern = longArrayOf(0, 400, 150, 400, 150, 800)
-        if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(pattern, -1)) else @Suppress("DEPRECATION") v.vibrate(pattern, -1)
-    }
+    private fun vibrate() = Compat.vibrate(context.getSystemService(Vibrator::class.java), longArrayOf(0, 400, 150, 400, 150, 800))
 
     private suspend fun ring(sound: Sound) = playToEnd(RING, { p ->
         context.resources.openRawResourceFd(sound.file).use { p.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
@@ -189,5 +186,36 @@ class Recorder(context: Context) {
 
     companion object {
         const val MAX_SECONDS = 15
+    }
+}
+
+/** Appels propres à Android 8+, isolés ici pour que les anciennes versions ne chargent jamais ces classes. */
+private object Compat {
+    fun requestFocus(audio: AudioManager, attributes: AudioAttributes): Any? =
+        if (Build.VERSION.SDK_INT >= 26) Api26.requestFocus(audio, attributes) else {
+            @Suppress("DEPRECATION")
+            audio.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            null
+        }
+
+    fun abandonFocus(audio: AudioManager, focus: Any?) {
+        if (Build.VERSION.SDK_INT >= 26 && focus != null) Api26.abandonFocus(audio, focus) else @Suppress("DEPRECATION") audio.abandonAudioFocus(null)
+    }
+
+    fun vibrate(v: Vibrator, pattern: LongArray) {
+        if (Build.VERSION.SDK_INT >= 26) Api26.vibrate(v, pattern) else @Suppress("DEPRECATION") v.vibrate(pattern, -1)
+    }
+
+    @RequiresApi(26)
+    private object Api26 {
+        fun requestFocus(audio: AudioManager, attributes: AudioAttributes): Any =
+            AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attributes).build()
+                .also { audio.requestAudioFocus(it) }
+
+        fun abandonFocus(audio: AudioManager, focus: Any) {
+            audio.abandonAudioFocusRequest(focus as AudioFocusRequest)
+        }
+
+        fun vibrate(v: Vibrator, pattern: LongArray) = v.vibrate(VibrationEffect.createWaveform(pattern, -1))
     }
 }

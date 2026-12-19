@@ -11,12 +11,14 @@
         name: "DingDong Admin",
         root: "/admin/",
         icon: "/icons/admin-512.png",
+        apk: "dingdong-admin.apk",
         pitch: "Gérez vos immeubles, vos sonnettes et vos résidents depuis votre téléphone ou votre ordinateur.",
       }
     : {
         name: "DingDong",
         root: "/app/",
         icon: "/icons/icon-512.png",
+        apk: "dingdong.apk",
         pitch: "Recevez une notification dès qu'on sonne à votre porte et répondez au visiteur en un geste.",
       };
 
@@ -26,6 +28,8 @@
     return;
   }
 
+  // Toujours la dernière version publiée sur GitHub.
+  const APK = "https://github.com/Louisdelez/dingdong/releases/latest/download/";
   const logo = { apple: icons.apple, android: icons.android, desktop: icons.desktop };
 
   const ua = navigator.userAgent;
@@ -49,10 +53,18 @@
     android: {
       logo: logo.android,
       title: "Android",
-      steps: [
-        "Ouvrez cette page dans <b>Chrome</b>.",
-        "Touchez <b>Télécharger</b> en haut de cette page, ou le menu <b>⋮</b> puis <b>Installer l'application</b>.",
-        "Confirmez avec <b>Installer</b>.",
+      // Au choix : l'app Android native (APK) ou l'app web (PWA).
+      choices: [
+        {
+          title: "App Android (APK)",
+          action: `<a class="btn block accent" href="${APK}${A.apk}">Télécharger l'APK</a>`,
+          steps: ["Ouvrez le fichier téléchargé.", "Autorisez l'installation si Android le demande, puis touchez <b>Installer</b>."],
+        },
+        {
+          title: "App web (PWA)",
+          action: isAndroid ? `<button class="btn block ghost" data-install>Installer l'app web</button>` : "",
+          steps: ["Ouvrez cette page dans <b>Chrome</b>.", "Touchez le menu <b>⋮</b>, puis <b>Installer l'application</b>."],
+        },
       ],
     },
     desktop: {
@@ -71,6 +83,9 @@
   const focus = ["ios", "android", "desktop"].includes(chosen) ? chosen : current;
   const order = [focus, ...["ios", "android", "desktop"].filter((k) => k !== focus)];
 
+  const list = (steps) => `<ol class="dl-steps">${steps.map((s) => `<li>${s}</li>`).join("")}</ol>`;
+  const choice = (c) => `<div class="dl-choice"><h3>${c.title}</h3>${c.action}${list(c.steps)}</div>`;
+
   const card = (key) => {
     const p = platforms[key];
     const mine = key === current;
@@ -81,7 +96,7 @@
           <h2>${p.title}</h2>
           ${mine ? `<span class="chip ok">Votre appareil</span>` : ""}
         </div>
-        <ol class="dl-steps">${p.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
+        ${p.choices ? p.choices.map(choice).join("") : list(p.steps)}
         ${p.demo ? `<figure class="dl-demo"><img src="${p.demo.src}" width="${p.demo.width}" height="${p.demo.height}" alt="${esc(p.demo.alt)}" loading="lazy" decoding="async"></figure>` : ""}
         ${p.note ? `<p class="tiny muted">${esc(p.note)}</p>` : ""}
       </section>`;
@@ -101,7 +116,7 @@
         </div>
       </section>
 
-      <p class="dl-notice">${esc(A.name)} n'est pas sur l'App Store ni sur le Play Store : elle se télécharge directement depuis cette page. Gratuite et toujours à jour.</p>
+      <p class="dl-notice">${esc(A.name)} n'est pas sur l'App Store ni sur le Play Store : elle se télécharge gratuitement depuis cette page.</p>
 
       <div class="dl-grid">${order.map(card).join("")}</div>
 
@@ -125,19 +140,21 @@
   // Arrivée depuis le bandeau d'une app : aller à la plateforme choisie.
   if (focus === chosen) setTimeout(() => highlight(focus), 150);
 
-  // Chrome et Edge (Android, ordinateur) : téléchargement en un clic.
-  // Ailleurs (iPhone notamment), le bouton montre la marche à suivre.
+  // Chrome et Edge sur ordinateur : téléchargement en un clic.
+  // Sur Android, le bouton mène au choix entre APK et app web ; sur iPhone, à la marche à suivre.
   let deferred = null;
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     deferred = e;
   });
-  document.getElementById("get").addEventListener("click", async () => {
+  const install = async () => {
     if (!deferred) return highlight(current);
     deferred.prompt();
     await deferred.userChoice;
     deferred = null;
-  });
+  };
+  document.getElementById("get").addEventListener("click", () => (isAndroid ? highlight("android") : install()));
+  app.querySelector("[data-install]")?.addEventListener("click", install);
   window.addEventListener("appinstalled", () => {
     DD.toast(`${A.name} est téléchargée. Ouvrez-la depuis son icône.`);
   });

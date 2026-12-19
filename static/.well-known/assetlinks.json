@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ch.dowze.dingdong",
+      "sha256_cert_fingerprints": ["D6:54:1F:72:36:98:F7:8A:D0:1D:E8:F0:E4:40:FA:BA:58:5A:66:AF:5C:B9:2D:41:1E:4F:2E:B0:52:3B:BA:82"]
+    }
+  }
+]

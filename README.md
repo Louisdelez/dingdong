@@ -5,8 +5,8 @@
 DingDong remplace la sonnette d'une maison ou d'un immeuble par un simple QR code. Le visiteur (livreur, ami, technicien…) scanne l'affiche collée sur la porte, choisit la personne et appuie sur la sonnette. Le résident reçoit aussitôt une notification sur son téléphone, avec un message facultatif du visiteur (« C'est le livreur »), une photo ou un message vocal.
 
 - **Visiteur** : aucune application ni compte. Un scan, un bouton, c'est sonné. Il peut joindre un mot et une photo, ou maintenir la sonnette pour laisser un message vocal de 15 secondes.
-- **Résident** : l'app **DingDong** (PWA, `/app/`) installée sur Android ou iPhone, avec notifications. Il répond au visiteur comme à un appel : **J'arrive**, **Je ne suis pas là**, un message vocal ou un message personnalisé (« J'arrive dans 5 minutes », « Laissez le colis devant la porte »). Le visiteur voit la réponse en direct tant que sa page reste ouverte.
-- **Gestionnaire** (propriétaire, régie, conciergerie) : l'app séparée **DingDong Admin** (PWA, `/admin/`). Il crée le bâtiment, imprime l'affiche A4 et invite les résidents par lien ou par code.
+- **Résident** : l'app **DingDong** (PWA `/app/`, ou app Android native) installée sur Android ou iPhone, avec notifications. Il répond au visiteur comme à un appel : **J'arrive**, **Je ne suis pas là**, un message vocal ou un message personnalisé (« J'arrive dans 5 minutes », « Laissez le colis devant la porte »). Le visiteur voit la réponse en direct tant que sa page reste ouverte.
+- **Gestionnaire** (propriétaire, régie, conciergerie) : l'app séparée **DingDong Admin** (PWA `/admin/`, ou app Android native). Il crée le bâtiment, imprime l'affiche A4 et invite les résidents par lien ou par code.
 
 ### Site vitrine
 
@@ -29,7 +29,7 @@ Un propriétaire qui habite sur place utilise les deux avec le même compte.
 
 Chaque app a son propre manifeste, sa propre portée (`scope`) et sa propre session : on les installe séparément, et se connecter ou se déconnecter de l'une ne touche pas l'autre. Un même e-mail peut servir aux deux, par exemple pour un propriétaire qui habite aussi l'immeuble : il gère dans DingDong Admin et reçoit ses coups de sonnette dans DingDong.
 
-Les pages `…/telecharger` présentent l'app comme une application iPhone et Android : boutons **Télécharger sur iPhone / Android / Ordinateur**, puis une carte par plateforme (logo Apple, Android, ordinateur) avec trois étapes. La carte de l'appareil utilisé est mise en avant. Sur Android et ordinateur (Chrome, Edge), le bouton **Télécharger** installe l'app en un clic ; sur iPhone, Apple impose de passer par Safari → Partager → Sur l'écran d'accueil. Tant que l'app n'est pas téléchargée, un bandeau discret avec ces trois boutons s'affiche dans l'app (on peut le fermer).
+Les pages `…/telecharger` présentent l'app comme une application iPhone et Android : boutons **Télécharger sur iPhone / Android / Ordinateur**, puis une carte par plateforme (logo Apple, Android, ordinateur) avec la marche à suivre. La carte de l'appareil utilisé est mise en avant. Sur Android, on choisit entre l'**APK** (app native, voir [Apps Android](#apps-android)) et l'app web (PWA) ; sur ordinateur (Chrome, Edge), le bouton **Télécharger** installe la PWA en un clic ; sur iPhone, Apple impose de passer par Safari → Partager → Sur l'écran d'accueil. Tant que l'app n'est pas téléchargée, un bandeau discret avec ces trois boutons s'affiche dans l'app (on peut le fermer).
 
 Fonctionne pour une **maison** (une seule sonnette) comme pour un **immeuble** (une sonnette par logement, avec recherche par nom quand la liste est longue).
 
@@ -104,10 +104,32 @@ puis `PUBLIC_URL=https://dingdong.example.com` et `TRUST_PROXY=true`.
 
 Changer `PUBLIC_URL` après impression rend les affiches existantes obsolètes : choisissez le domaine définitif avant d'imprimer.
 
+## Apps Android
+
+Le dossier [`android/`](android) contient les deux apps natives (Kotlin, Jetpack Compose), avec les mêmes fonctions que les PWA. Android 8 ou plus.
+
+| Module | App | Identifiant |
+| --- | --- | --- |
+| `resident` | DingDong | `ch.dowze.dingdong` |
+| `admin` | DingDong Admin | `ch.dowze.dingdong.admin` |
+| `core` | réseau, thème et composants partagés | |
+
+Les notifications passent par le même Web Push que la PWA, via les services Google du téléphone ([UnifiedPush](https://unifiedpush.org)) : ni projet Firebase, ni changement côté serveur.
+
+```
+cd android
+./gradlew assembleDebug      # reliées à http://10.0.2.2:8099 (serveur local vu de l'émulateur)
+./gradlew assembleRelease    # reliées à https://dingdong.dowze.ch, signées
+```
+
+La signature lit `android/signing/signing.properties` (`storeFile`, `storePassword`, `keyAlias`), jamais versionné. **Gardez une copie de ce dossier en lieu sûr** : sans cette clé, impossible de publier une mise à jour. Pour publier, augmentez `versionCode` et `versionName`, puis joignez `dingdong.apk` et `dingdong-admin.apk` à une release GitHub : la page de téléchargement pointe toujours vers la dernière.
+
+Pour un autre domaine, changez `SERVER` dans les deux `build.gradle.kts`, l'hôte `/join/` dans le manifeste de `resident`, et l'empreinte de votre clé dans `static/.well-known/assetlinks.json` (les liens d'invitation ouvrent alors directement l'app).
+
 ## Bon à savoir
 
 - **iPhone** : les notifications web fonctionnent avec iOS 16.4 ou plus, et uniquement depuis l'app ajoutée à l'écran d'accueil (Safari → Partager → Sur l'écran d'accueil). L'app guide le résident.
-- **Sonnerie personnalisée** : la sonnerie choisie retentit quand l'app est ouverte (alerte plein écran). Téléphone verrouillé, les navigateurs imposent le son de notification du système ; Android ajoute une vibration « ding-dong ».
+- **Sonnerie personnalisée** : la sonnerie choisie retentit quand l'app est ouverte (alerte plein écran). Téléphone verrouillé, les navigateurs imposent le son de notification du système ; Android ajoute une vibration « ding-dong ». Dans l'app Android native, la sonnerie choisie retentit même app fermée.
 - **Anti-abus** : une sonnerie toutes les 5 secondes par sonnette, 15 par visiteur toutes les 5 minutes. Messages limités à 80 caractères.
 - **Photo** : prise avec l'appareil photo intégré à la page (avant ou arrière), réduite à 640 pixels et compressée sur le téléphone du visiteur (30 Ko au plus en pratique). Aucune donnée de localisation ni d'appareil n'est transmise avec l'image.
 - **Message vocal** : appui long sur la sonnette, 15 secondes au plus, relâcher pour envoyer. App ouverte, il est lu automatiquement après la sonnerie ; depuis la notification, à l'ouverture de l'app. Sur iPhone, Apple interdit le son tant que l'écran n'a pas été touché : si l'app vient d'être lancée, la lecture part au premier toucher.

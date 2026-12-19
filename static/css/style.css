@@ -566,6 +566,9 @@ button.item:active { background: var(--surface-2); }
 .dl-logo-android { color: #3ddc84; background: #3ddc8422; }
 .dl-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 15px; line-height: 1.5; color: var(--muted); }
 .dl-steps b { color: var(--ink); }
+.dl-choice { display: grid; gap: 12px; }
+.dl-choice + .dl-choice { padding-top: 16px; border-top: 1px solid var(--line); }
+.dl-choice h3 { font-size: 16px; }
 .dl-demo { margin: 4px auto 0; width: min(100%, 230px); }
 .dl-demo img { display: block; width: 100%; height: auto; border-radius: 26px; border: 5px solid #000; background: #0e0e0f; box-shadow: 0 1px 2px rgb(0 0 0 / 10%), 0 14px 34px rgb(0 0 0 / 22%); }
 .inline-ico svg { display: inline-block; width: 17px; height: 17px; vertical-align: -3px; color: var(--ink); }

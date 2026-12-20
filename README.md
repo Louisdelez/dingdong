@@ -10,7 +10,7 @@ DingDong remplace la sonnette d'une maison ou d'un immeuble par un simple QR cod
 
 ### Site vitrine
 
-La page d'accueil (`/`) tient sur un écran : deux choix, chacun avec **Créer un compte** et **Se connecter**.
+La page d'accueil (`/`) présente le produit : une démo à essayer (on sonne sur un téléphone, l'autre reçoit l'appel), le principe en trois étapes, quatre points forts en captures d'écran et une vidéo de 5 minutes ([`static/video/dingdong.mp4`](static/video/dingdong.mp4), musique et textes à l'image, sans voix). En bas, deux choix, chacun avec **Créer un compte** et **Se connecter** :
 
 - **Résident** (recevoir ses coups de sonnette) → app **DingDong** (`/app/`)
 - **Gestionnaire** (gérer ses bâtiments) → app **DingDong Admin** (`/admin/`)

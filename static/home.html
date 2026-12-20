@@ -5,41 +5,130 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f3ee" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0e0e0f" media="(prefers-color-scheme: dark)">
-  <title>DingDong</title>
-  <meta name="description" content="La sonnette qui sonne dans votre poche.">
+  <title>DingDong · La sonnette qui sonne dans votre poche</title>
+  <meta name="description" content="Un QR code remplace la sonnette de votre maison ou de votre immeuble. Le visiteur le scanne, votre téléphone sonne, vous répondez d'où vous êtes.">
   <meta property="og:title" content="DingDong">
   <meta property="og:description" content="La sonnette qui sonne dans votre poche.">
-  <meta property="og:image" content="/icons/icon-512.png">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://dingdong.dowze.ch/">
+  <meta property="og:image" content="https://dingdong.dowze.ch/img/vitrine/video.jpg">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/site.css">
 </head>
 <body class="site">
-  <main class="home">
-    <div class="home-hero">
-      <span class="home-logo"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5v3.7l-1.6 2.6A1.2 1.2 0 0 0 4.9 17h14.2a1.2 1.2 0 0 0 1-1.7l-1.6-2.6V9A6.5 6.5 0 0 0 12 2.5Z"/><path d="M9.2 18.5a2.9 2.9 0 0 0 5.6 0Z"/></svg></span>
-      <h1>DingDong</h1>
-      <p class="muted">La sonnette qui sonne dans votre poche.</p>
-    </div>
+  <header class="nav">
+    <a class="brand" href="/"><span class="brand-mark" data-icon="bell"></span>DingDong</a>
+    <a class="nav-link" href="#video">Vidéo</a>
+    <a class="btn small" href="#commencer">Commencer</a>
+  </header>
 
-    <div class="choices">
-      <section class="choice-card">
-        <span class="choice-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0v3.6l1.6 2.7a.8.8 0 0 1-.7 1.2H5.1a.8.8 0 0 1-.7-1.2L6 12.6Z"/><path d="M9.5 19.5a2.6 2.6 0 0 0 5 0"/></svg></span>
-        <h2>Résident</h2>
-        <p class="muted">Recevoir mes coups de sonnette</p>
-        <a class="btn accent block" href="/app/?compte=nouveau">Créer un compte</a>
-        <a class="btn ghost block" href="/app/?compte=connexion">Se connecter</a>
-      </section>
+  <main>
+    <section class="hero">
+      <div class="hero-text">
+        <h1>La sonnette qui sonne dans votre poche.</h1>
+        <p>Un QR code remplace la sonnette de votre maison ou de votre immeuble. Le visiteur le scanne, votre téléphone sonne, vous répondez d'où vous êtes.</p>
+        <div class="hero-actions">
+          <a class="btn" href="#commencer">Commencer</a>
+          <a class="btn clear" href="#video"><span data-icon="play"></span>Voir la vidéo</a>
+        </div>
+      </div>
 
-      <section class="choice-card">
-        <span class="choice-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/></svg></span>
-        <h2>Gestionnaire</h2>
-        <p class="muted">Gérer mes bâtiments</p>
-        <a class="btn accent block" href="/admin/?compte=nouveau">Créer un compte</a>
-        <a class="btn ghost block" href="/admin/?compte=connexion">Se connecter</a>
-      </section>
-    </div>
+      <div class="demo" id="demo" data-step="sonner">
+        <div class="demo-track">
+          <figure>
+            <div class="tel"><div class="tel-in"><div class="tel-screen" id="demo-visiteur"></div></div></div>
+            <figcaption>Le visiteur</figcaption>
+          </figure>
+          <figure>
+            <div class="tel"><div class="tel-in"><div class="tel-screen" id="demo-resident"></div></div></div>
+            <figcaption>Vous</figcaption>
+          </figure>
+        </div>
+        <p class="demo-hint" id="demo-hint" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section class="steps-row" aria-label="Comment ça marche">
+      <article>
+        <div class="shot shot-poster"><img src="/img/vitrine/affiche.webp" width="720" height="1018" alt="Affiche A4 « Sonnez ici » avec son QR code"></div>
+        <h2>Collez l'affiche</h2>
+        <p>Un QR code à la porte. Ni câble, ni boîtier.</p>
+      </article>
+      <article>
+        <div class="shot"><div class="tel"><div class="tel-in"><div class="tel-screen"><img src="/img/vitrine/visiteur.webp" width="624" height="1350" alt="Page du visiteur : la liste des résidents, une sonnette pour chacun"></div></div></div></div>
+        <h2>Le visiteur sonne</h2>
+        <p>Il scanne et choisit un nom. Rien à installer.</p>
+      </article>
+      <article>
+        <div class="shot"><div class="tel"><div class="tel-in"><div class="tel-screen"><img src="/img/vitrine/alerte.webp" width="624" height="1350" alt="Alerte du résident : On sonne, avec la photo d'un colis et les boutons de réponse"></div></div></div></div>
+        <h2>Vous répondez</h2>
+        <p>« J'arrive », « Je ne suis pas là », ou vos mots.</p>
+      </article>
+    </section>
+
+    <section class="features">
+      <h2>Plus qu'une sonnette</h2>
+      <div class="bento">
+        <article class="f-voix">
+          <div><h3>De vive voix</h3><p>Le visiteur laisse un message de 15 secondes. Vous répondez de la même façon.</p></div>
+          <div class="tel"><div class="tel-in"><div class="tel-screen"><img loading="lazy" src="/img/vitrine/vocal.webp" width="624" height="1350" alt="Enregistrement d'un message vocal de 15 secondes"></div></div></div>
+        </article>
+        <article class="f-histo">
+          <div><h3>Rien ne se perd</h3><p>Qui est passé, quand, avec quelle photo : tout est dans l'historique.</p></div>
+          <div class="tel"><div class="tel-in"><div class="tel-screen"><img loading="lazy" src="/img/vitrine/historique.webp" width="624" height="1350" alt="Historique des coups de sonnette avec photos et réponses"></div></div></div>
+        </article>
+        <article class="f-lieu">
+          <div><h3>Pas de farceurs</h3><p>En option, il faut être devant la porte pour sonner.</p></div>
+          <div class="tel"><div class="tel-in"><div class="tel-screen"><img loading="lazy" src="/img/vitrine/lieu.webp" width="624" height="1350" alt="Réglage : sonner sur place uniquement, distance maximale 250 mètres"></div></div></div>
+        </article>
+        <article class="f-immeuble">
+          <div><h3>Tout un immeuble</h3><p>Une sonnette par logement. Chaque résident reçoit son invitation.</p></div>
+          <div class="tel"><div class="tel-in"><div class="tel-screen"><img loading="lazy" src="/img/vitrine/gestion.webp" width="624" height="1350" alt="DingDong Admin : un immeuble et ses quatre sonnettes actives"></div></div></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="video" id="video">
+      <h2>DingDong en 5 minutes</h2>
+      <div class="player" id="player">
+        <video preload="none" playsinline poster="/img/vitrine/video.jpg" width="1920" height="1080" aria-label="Présentation de DingDong en vidéo, avec textes à l'image">
+          <source src="/video/dingdong.mp4" type="video/mp4">
+        </video>
+        <button class="player-go" type="button" aria-label="Lire la vidéo"><span data-icon="play"></span></button>
+      </div>
+    </section>
+
+    <section class="start" id="commencer">
+      <h2>À vous de sonner</h2>
+      <div class="choices">
+        <article class="choice-card">
+          <span class="choice-ico" data-icon="bellLine"></span>
+          <h3>Résident</h3>
+          <p class="muted">Recevoir mes coups de sonnette</p>
+          <a class="btn accent block" href="/app/?compte=nouveau">Créer un compte</a>
+          <a class="btn ghost block" href="/app/?compte=connexion">Se connecter</a>
+          <a class="get" href="/app/telecharger">Télécharger l'app</a>
+        </article>
+        <article class="choice-card">
+          <span class="choice-ico" data-icon="building"></span>
+          <h3>Gestionnaire</h3>
+          <p class="muted">Gérer mes bâtiments</p>
+          <a class="btn accent block" href="/admin/?compte=nouveau">Créer un compte</a>
+          <a class="btn ghost block" href="/admin/?compte=connexion">Se connecter</a>
+          <a class="get" href="/admin/telecharger">Télécharger l'app</a>
+        </article>
+      </div>
+    </section>
   </main>
+
+  <footer class="foot">
+    <span>DingDong, logiciel libre</span>
+    <a href="https://github.com/Louisdelez/dingdong" rel="noopener">Code source</a>
+  </footer>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/home.js"></script>
 </body>
 </html>

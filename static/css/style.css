@@ -120,6 +120,7 @@ button.item:active { background: var(--surface-2); }
   font-weight: 700; font-size: 15px;
 }
 .avatar.on { background: var(--accent); color: var(--accent-ink); }
+.avatar svg { width: 22px; height: 22px; }
 
 .chip {
   display: inline-flex; align-items: center; gap: 5px;
@@ -500,7 +501,6 @@ button.item:active { background: var(--surface-2); }
 .locate-ico { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
 .locate-ico svg { width: 32px; height: 32px; }
 .locate .error:empty { display: none; }
-[data-location] .avatar svg { width: 22px; height: 22px; }
 [data-map] { display: inline-block; font-size: 14.5px; }
 
 /* ---------- Photo et message vocal reçus ---------- */

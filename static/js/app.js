@@ -37,8 +37,18 @@
   const installed = isStandalone();
   const pushSupported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const swReady = "serviceWorker" in navigator
-    ? navigator.serviceWorker.register("/sw.js", { scope: "/app/" }).then(() => navigator.serviceWorker.ready).catch(() => null)
+    ? navigator.serviceWorker.register("/sw.js", { scope: "/app/" }).then(whenActive).catch(() => null)
     : Promise.resolve(null);
+
+  // `serviceWorker.ready` n'aboutit jamais sur /join/…, hors de la portée /app/ : on attend le worker lui-même.
+  function whenActive(reg) {
+    if (reg.active) return reg;
+    const worker = reg.installing || reg.waiting;
+    return new Promise((resolve) => worker.addEventListener("statechange", () => {
+      if (worker.state === "activated") resolve(reg);
+      else if (worker.state === "redundant") resolve(null);
+    }));
+  }
 
   function b64ToBytes(b64) {
     const pad = "=".repeat((4 - (b64.length % 4)) % 4);
@@ -572,7 +582,7 @@
     if (!r.replied_at) return "";
     const text = r.reply_kind === "message" ? `« ${esc(r.reply_message)} »`
       : r.reply_kind === "voice" ? "Message vocal" : REPLY_TEXT[r.reply_kind];
-    return `<div class="reply-line ${r.reply_kind}">${icons.reply}<span>Vous : ${text}</span></div>`;
+    return `<div class="reply-line ${r.reply_kind === "voice" ? "" : r.reply_kind}">${icons.reply}<span>Vous : ${text}</span></div>`;
   }
 
   /** Une ligne d'historique. `relative` : « Il y a 5 min » ; sinon l'heure seule (vue par jour). */
